@@ -1,13 +1,13 @@
 {
-  "run_at": "2026-12-25T09:40:15.840Z",
-  "success_tx": "f5bf9d1162940f7c5859d8648aae51a298684aa44a2ae5f3226116d53532deb5",
-  "success_explorer": "https://stellar.expert/explorer/testnet/tx/f5bf9d1162940f7c5859d8648aae51a298684aa44a2ae5f3226116d53532deb5",
+  "run_at": "2026-12-25T10:26:52.330Z",
+  "success_tx": "058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
+  "success_explorer": "https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
   "merchant_xlm_before": "10000.0000000",
   "merchant_xlm_after": "10030.0000000",
   "blocked_status": "blocked",
-  "blocked_reason": "Buyer 3 (GBESHU...SPUO) does not have enough XLM yet. They need 9995 XLM available on top of the small account reserve. Top up that wallet, then check again.",
-  "fail_tx": "0dc4b5b402e716f21a1bbd6c133618a023f868af04bfbf062f6947651e3f599d",
-  "fail_explorer": "https://stellar.expert/explorer/testnet/tx/0dc4b5b402e716f21a1bbd6c133618a023f868af04bfbf062f6947651e3f599d",
+  "blocked_reason": "Buyer 3 (GBXOVG...O3GX) does not have enough XLM yet. They need 9995 XLM available on top of the small account reserve. Top up that wallet, then check again.",
+  "fail_tx": "9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d",
+  "fail_explorer": "https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d",
   "fail_codes": {
     "transaction": "tx_failed",
     "operations": [
@@ -34,15 +34,15 @@
     ],
     "coordinator": "9999.9999700"
   },
-  "usdc_tx": "7175568e36f30bb81450f3ad6b836a13b01d352317360ef52200e095ef531fbe",
-  "usdc_explorer": "https://stellar.expert/explorer/testnet/tx/7175568e36f30bb81450f3ad6b836a13b01d352317360ef52200e095ef531fbe",
+  "usdc_tx": "04439d218b159d30868d0bb4d2f614e166fd2cb4356f27fe9c25bf853889b10b",
+  "usdc_explorer": "https://stellar.expert/explorer/testnet/tx/04439d218b159d30868d0bb4d2f614e166fd2cb4356f27fe9c25bf853889b10b",
   "merchant_usdc_before": "0.0000000",
   "merchant_usdc_after": "30.0000000",
-  "path_tx": "16976b35d2d7f8cb767e27811d09b5ce50166df1ac68f7dfa0b888a9d2845207",
-  "path_explorer": "https://stellar.expert/explorer/testnet/tx/16976b35d2d7f8cb767e27811d09b5ce50166df1ac68f7dfa0b888a9d2845207",
+  "path_tx": "095aec68419eb384b2ec583732fcb3e4392c34a43be6627505ff5f0395ef1e13",
+  "path_explorer": "https://stellar.expert/explorer/testnet/tx/095aec68419eb384b2ec583732fcb3e4392c34a43be6627505ff5f0395ef1e13",
   "merchant_usdc_after_path": "45.0000000",
-  "open_tx": "f3fddd4658378ddb46b42a3564a81c7fafe302f10bc820d2a57d8b912df1f8bc",
-  "open_explorer": "https://stellar.expert/explorer/testnet/tx/f3fddd4658378ddb46b42a3564a81c7fafe302f10bc820d2a57d8b912df1f8bc",
+  "open_tx": "2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777",
+  "open_explorer": "https://stellar.expert/explorer/testnet/tx/2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777",
   "merchant_xlm_before_open": "10029.9999900",
   "merchant_xlm_after_open": "10059.9999900"
 }

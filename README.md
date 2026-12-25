@@ -19,9 +19,7 @@ Hosted demo, Stellar testnet only:
 90 second demo video:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
 (same file in the repo at `docs/snapsplit-demo-90s.mp4`, record of
-that run in `docs/demo-video-result.json`. The video says
-35 tests because it was recorded before the open-slot tests landed.
-It is 41 now, see Tests below.)
+that run in `docs/demo-video-result.json`.)
 
 The hosted version keeps no database. The whole deal state travels
 inside the group link itself, encrypted with a server secret, so the
@@ -49,24 +47,24 @@ signing is proven the same way. The Varial extension popup flow is
 wired in the page but not yet manually tested end to end.
 
 - Settled XLM deal, 10 + 10 + 10, merchant 10000 to 10030:
-  [f5bf9d11...](https://stellar.expert/explorer/testnet/tx/f5bf9d1162940f7c5859d8648aae51a298684aa44a2ae5f3226116d53532deb5)
+  [058702b8...](https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243)
 - Same group, buyer 3 asked for 9995 XLM while holding about 9990.
   Pre-flight stopped the submit. Submitted raw anyway, the network
   rejected the whole transaction (`op_underfunded`), merchant and
   buyer balances exactly unchanged, only the coordinator paid the
   0.00003 XLM fee:
-  [0dc4b5b4...](https://stellar.expert/explorer/testnet/tx/0dc4b5b402e716f21a1bbd6c133618a023f868af04bfbf062f6947651e3f599d)
+  [9d87434d...](https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d)
 - Settled USDC deal, 10 + 10 + 10 USDC, merchant 0 to 30 USDC:
-  [7175568e...](https://stellar.expert/explorer/testnet/tx/7175568e36f30bb81450f3ad6b836a13b01d352317360ef52200e095ef531fbe)
-- Path payment deal: buyers paid XLM (about 2.68 each, capped at
+  [04439d21...](https://stellar.expert/explorer/testnet/tx/04439d218b159d30868d0bb4d2f614e166fd2cb4356f27fe9c25bf853889b10b)
+- Path payment deal: buyers paid XLM (about 2.69 each, capped at
   2.95), merchant received exactly 5 + 5 + 5 USDC, merchant 30 to
   45 USDC, still one transaction:
-  [16976b35...](https://stellar.expert/explorer/testnet/tx/16976b35d2d7f8cb767e27811d09b5ce50166df1ac68f7dfa0b888a9d2845207)
+  [095aec68...](https://stellar.expert/explorer/testnet/tx/095aec68419eb384b2ec583732fcb3e4392c34a43be6627505ff5f0395ef1e13)
 - Open-slot deal: merchant created 3 spots at 10 XLM with no buyer
   address known, buyers claimed spots from the link, the deal locked
   when full, then settled. Merchant 10029.9999900 to
   10059.9999900 XLM:
-  [f3fddd46...](https://stellar.expert/explorer/testnet/tx/f3fddd4658378ddb46b42a3564a81c7fafe302f10bc820d2a57d8b912df1f8bc)
+  [2839f46a...](https://stellar.expert/explorer/testnet/tx/2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777)
 - Same open-slot flow on the hosted demo at snapsplit.pages.dev,
   2 spots at 5 XLM, claimed from the link, signed, settled:
   [cfaca452...](https://stellar.expert/explorer/testnet/tx/cfaca4527d20315e4dae1c14d3d3ac7ac6846e431f9c30240d3c77f2c8761b5c)
