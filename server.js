@@ -21,6 +21,9 @@ function createServer(options = {}) {
     preflightPerMinute: options.preflightPerMinute ?? 30,
     submitPerMinute: options.submitPerMinute ?? 20,
     cancelPerMinute: options.cancelPerMinute ?? 20,
+    joinPerMinute: options.joinPerMinute ?? 60,
+    releasePerMinute: options.releasePerMinute ?? 20,
+    lockPerMinute: options.lockPerMinute ?? 20,
   };
   const hits = new Map();
   function rateLimited(key, max, windowMs) {
@@ -110,7 +113,7 @@ function createServer(options = {}) {
           adminToken,
         });
       }
-      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight))?$/);
+      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock))?$/);
       if (match) {
         let tokenText;
         try { tokenText = decodeURIComponent(match[1]); }
@@ -140,7 +143,8 @@ function createServer(options = {}) {
           if (rateLimited(`preflight:${ip}`, limits.preflightPerMinute, 60000)) {
             return send(res, 429, { error: 'too many checks, slow down' });
           }
-          if (!TERMINAL.includes(deal.status)) {
+          if (!TERMINAL.includes(deal.status) &&
+              deal.status !== 'filling' && deal.status !== 'locking') {
             deal.checks = await store.preflight(deal);
             store.save();
           }
@@ -151,11 +155,37 @@ function createServer(options = {}) {
             return send(res, 429, { error: 'too many submit attempts, slow down' });
           }
           // Final deals answer with their final state, unchanged.
+          if (deal.status === 'filling' || deal.status === 'locking') {
+            throw new DealError(409, 'spots are still open. Signing starts when the group is full.');
+          }
           if (!TERMINAL.includes(deal.status) &&
               store.signedCount(deal) !== deal.buyers.length) {
             throw new DealError(409, 'not everyone has signed yet');
           }
           await store.submit(deal);
+          return send(res, 200, store.publicView(deal));
+        }
+        if (req.method === 'POST' && action === 'join') {
+          if (rateLimited(`join:${ip}`, limits.joinPerMinute, 60000)) {
+            return send(res, 429, { error: 'too many join attempts, slow down' });
+          }
+          const body = bodyObject(await readBody(req));
+          await store.join(deal, body.address);
+          return send(res, 200, store.publicView(deal));
+        }
+        if (req.method === 'POST' && action === 'release') {
+          if (rateLimited(`release:${ip}`, limits.releasePerMinute, 60000)) {
+            return send(res, 429, { error: 'too many release attempts, slow down' });
+          }
+          const body = bodyObject(await readBody(req));
+          await store.release(deal, body.adminToken, body.address);
+          return send(res, 200, store.publicView(deal));
+        }
+        if (req.method === 'POST' && action === 'lock') {
+          if (rateLimited(`lock:${ip}`, limits.lockPerMinute, 60000)) {
+            return send(res, 429, { error: 'too many lock attempts, slow down' });
+          }
+          await store.lockDeal(deal);
           return send(res, 200, store.publicView(deal));
         }
         if (req.method === 'POST' && action === 'cancel') {

@@ -2,40 +2,80 @@
 
 Group checkout where nobody pays unless everybody pays.
 
-A merchant makes a deal, say 30 USDC from 3 buyers. Each buyer signs
+A merchant makes a deal, say 30 USDC from 3 buyers. The merchant can
+name the buyers, or open spots and let buyers claim them from the
+group link, no addresses collected upfront. Each buyer signs
 their own payment inside one Stellar transaction. If every payment
 works, the merchant gets the full amount in one shot. If one buyer
 cannot pay, the whole transaction fails and no buyer balance moves.
 No escrow, no pool, no custody. We did not need a contract, Stellar's
 atomic transactions are the contract.
 
+## Try it live
+
+Hosted demo, Stellar testnet only:
+[snapsplit.pages.dev](https://snapsplit.pages.dev)
+
+90 second demo video:
+[snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
+(same file in the repo at `docs/snapsplit-demo-90s.mp4`, record of
+that run in `docs/demo-video-result.json`. The video says
+35 tests because it was recorded before the open-slot tests landed.
+It is 41 now, see Tests below.)
+
+The hosted version keeps no database. The whole deal state travels
+inside the group link itself, encrypted with a server secret, so the
+link is long. That is the trade for a free stateless host. Anyone
+holding the link can view and sign, same as the local server, but
+nobody can read or change the terms inside it. Every action hands
+back a fresh link carrying the latest state, and the page swaps it
+into the address bar.
+
+One honest limit of that design: signatures also merge through a
+per-region cache, so a group in one place can all use the first link
+like normal. If buyers are spread across regions, someone may not
+see a signature yet. The updated link in their address bar carries
+the latest state and settles it. Worst case a signature is sent
+again. Signing is not paying, the transaction expires on its own,
+and a settled deal cannot pay twice because its one sequence slot
+is already used on chain.
+
 ## Proof first
 
-Testnet, 24 Dec 2026, one run of `npm run demo` through the real API
+Testnet, 25 Dec 2026, one run of `npm run demo` through the real API
 and group link flow. Same run is recorded in `demo-result.json`.
 Demo buyers sign programmatically through the real API. Paste-XDR
 signing is proven the same way. The Varial extension popup flow is
 wired in the page but not yet manually tested end to end.
 
 - Settled XLM deal, 10 + 10 + 10, merchant 10000 to 10030:
-  [cd315c72...](https://stellar.expert/explorer/testnet/tx/cd315c7263fceaa54562d881a8c65c6fe22eb7333f15d5ad84184c8aa3a2deef)
+  [f5bf9d11...](https://stellar.expert/explorer/testnet/tx/f5bf9d1162940f7c5859d8648aae51a298684aa44a2ae5f3226116d53532deb5)
 - Same group, buyer 3 asked for 9995 XLM while holding about 9990.
   Pre-flight stopped the submit. Submitted raw anyway, the network
   rejected the whole transaction (`op_underfunded`), merchant and
   buyer balances exactly unchanged, only the coordinator paid the
   0.00003 XLM fee:
-  [238273cd...](https://stellar.expert/explorer/testnet/tx/238273cdd7c2c5d3a57ea52c324a9bb7ddadee4ee35103eab74626c96f1932e1)
+  [0dc4b5b4...](https://stellar.expert/explorer/testnet/tx/0dc4b5b402e716f21a1bbd6c133618a023f868af04bfbf062f6947651e3f599d)
 - Settled USDC deal, 10 + 10 + 10 USDC, merchant 0 to 30 USDC:
-  [fc23c601...](https://stellar.expert/explorer/testnet/tx/fc23c6013b6ea014fbe15f37db94fc8973103ac3dcddf4478516b5e4c34019f2)
-- Path payment deal: buyers paid XLM (about 2.55 each, capped at
-  2.81), merchant received exactly 5 + 5 + 5 USDC, merchant 30 to
+  [7175568e...](https://stellar.expert/explorer/testnet/tx/7175568e36f30bb81450f3ad6b836a13b01d352317360ef52200e095ef531fbe)
+- Path payment deal: buyers paid XLM (about 2.68 each, capped at
+  2.95), merchant received exactly 5 + 5 + 5 USDC, merchant 30 to
   45 USDC, still one transaction:
-  [ec5ffdee...](https://stellar.expert/explorer/testnet/tx/ec5ffdee6db9dc96fdbc8e5c9ee304f34efa046c2a4eb34b51fc7e77d979a37d)
+  [16976b35...](https://stellar.expert/explorer/testnet/tx/16976b35d2d7f8cb767e27811d09b5ce50166df1ac68f7dfa0b888a9d2845207)
+- Open-slot deal: merchant created 3 spots at 10 XLM with no buyer
+  address known, buyers claimed spots from the link, the deal locked
+  when full, then settled. Merchant 10029.9999900 to
+  10059.9999900 XLM:
+  [f3fddd46...](https://stellar.expert/explorer/testnet/tx/f3fddd4658378ddb46b42a3564a81c7fafe302f10bc820d2a57d8b912df1f8bc)
+- Same open-slot flow on the hosted demo at snapsplit.pages.dev,
+  2 spots at 5 XLM, claimed from the link, signed, settled:
+  [cfaca452...](https://stellar.expert/explorer/testnet/tx/cfaca4527d20315e4dae1c14d3d3ac7ac6846e431f9c30240d3c77f2c8761b5c)
 - First proof, 21 Dec, before the app existed:
   `0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9`
-  (record in `result.json`, script in `proof.py`)
+  (record in `docs/first-proof/result.json`, script in
+  `docs/first-proof/proof.py`)
 
-Run all four scenes yourself, fresh testnet accounts every time.
+Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
 
 ```
@@ -49,12 +89,17 @@ npm run demo
 npm start        # http://localhost:3000, Stellar testnet only
 ```
 
-Create a deal with a title, send the group link to the buyers. Each
-buyer opens it, sees the title, the merchant, the total, their own
-share and the exact time signing closes, before connecting anything.
-They tap their row, connect the Varial extension on a computer, and
-sign. Signing is not paying. On a phone the page is status only and
-says so. When the last signature lands, the server re-checks every
+Create a deal with a title. Either name the buyers and their shares,
+or open spots at a fixed share each and send one group link. In an
+open deal each buyer opens the link, sees the title, merchant, total
+and share each, and claims a spot with their wallet. A claimed spot
+is held for 2 hours while the group fills, then it frees itself, and
+the merchant can release a spot with the admin token. When the last
+spot is claimed the deal locks, the one transaction is built, and the
+signing window starts. Nobody signs before that, so no signature
+goes stale while spots fill. Claiming works from a phone by address.
+Signing needs the Varial extension on a computer. Signing is not
+paying. When the last signature lands, the server re-checks every
 balance and trustline, then submits the one transaction. If something
 needs fixing, the page says who has to do what, and anyone can press
 try again after the fix. The merchant can cancel with the admin
@@ -75,7 +120,9 @@ mainnet or swap in a lookalike asset.
 
 ## How it works
 
-- The server builds one canonical classic transaction per deal. The
+- The server builds one canonical classic transaction per deal. For
+  an open deal that build happens at lock time, when every spot is
+  claimed, never before. The
   coordinator is the transaction source (pays the fee, owns the
   sequence, one dedicated account per deal), each buyer is the source
   of their own payment op, the merchant signs nothing.
@@ -110,7 +157,8 @@ mainnet or swap in a lookalike asset.
   sequence kills every collected signature at once. The buyer link
   cannot.
 - Deal links are 32 byte random tokens, stored hashed, with rate
-  limits on create, sign, preflight, submit and cancel, plus
+  limits on create, join, release, lock, sign, preflight, submit and
+  cancel, plus
   `Referrer-Policy: no-referrer`, a content security policy, and
   frame denial. The Varial SDK is pinned to an exact version.
 
@@ -150,7 +198,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, and 35 attack tests against the
+persistent deals across restarts, and 41 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -180,9 +228,9 @@ friends after dinner.
 npm test
 ```
 
-35 gate attack tests against the real API on testnet, fresh accounts
-each run, results in `test-results.json`. Last run 24 Dec 2026:
-35 pass, 0 fail. Covered: tampered amount/destination/extra op,
+41 gate attack tests against the real API on testnet, fresh accounts
+each run, results in `test-results.json`. Last run 25 Dec 2026:
+41 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -191,7 +239,10 @@ expiry, cancel, double submit and fee-bump copy, coordinator drain
 isolation, token guessing, creation flood, secret scan, Horizon
 timeout retry, final-state overwrite attempts, type junk that must
 be a clean 400, rate limits on every action, restart persistence,
-multisig pre-flight, and a settling path payment deal.
+multisig pre-flight, a settling path payment deal, open spots
+locking and settling with no addresses upfront, spot release, stale
+claim expiry, join-window expiry, cancel racing a submit, Varial
+page wiring, and a filling deal surviving a restart.
 
 ## Honest limits
 
@@ -217,23 +268,24 @@ multisig pre-flight, and a settling path payment deal.
   envelope is only shown after a deal finishes. Signatures expire,
   nobody is charged, the merchant makes a fresh deal. Restarting with
   the data file intact recovers open deals.
-- Open-slot join links are not built. Buyers are named by address at
-  creation, which is right for a merchant who knows the group, and
-  wrong for a public drop. Design for it is in the roadmap.
+- Open spots are a fixed share each. Custom shares per spot still
+  need the named-buyer flow. Anyone holding the group link can claim
+  a spot with an address they may not own. No money is at risk from
+  that, nobody has signed, but it can squat a spot until the 2 hour
+  hold runs out or the merchant releases it. Treat the link like an
+  invite, not a public post. A claim that proves wallet ownership
+  before locking is the next step there.
 - Buyers need a Stellar wallet and a balance. This is for merchants
   and communities already taking USDC, not for every shopper on
   day one.
 
 ## Roadmap
 
-- Open-slot join link: the merchant creates a deal with open spots
-  and a fixed share. Each joiner claims a spot with their wallet
-  address, which locks that spot to them, and the canonical
-  transaction is built once the last spot is claimed. Until then
-  nobody signs anything, so no signature can go stale while spots
-  fill. The hard parts are spot squatting (claim expiry, merchant
-  can release a spot) and a joiner who claims then never signs
-  (the signing window only starts when the deal is full).
+- Ownership-proven spot claims, so a link holder cannot squat a spot
+  with someone else's address, and custom shares on open spots.
+- Mixed assets per buyer in one deal: one buyer pays XLM, another
+  pays USDC, merchant receives one exact total. Path payments already
+  cover the XLM-in, USDC-out shape for the whole group.
 - Mobile signing through a wallet that supports it, merchant
   webhooks, trustline setup help inside the deal page.
 - The merchant fee described above.

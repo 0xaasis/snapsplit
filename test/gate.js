@@ -534,6 +534,153 @@ async function main() {
     r.data.status === 'settled' && await merchantUsdc() - usdcBefore === 5,
     `${r.data.status} ${r.data.resultHash}, merchant USDC +${await merchantUsdc() - usdcBefore}`);
 
+  // G1: open-slot deal. Merchant never collects addresses. Buyers claim
+  // spots from the link, the deal locks when full, then the same
+  // sign-and-settle core runs. Signing uses the paste-XDR shape: a
+  // wallet-signed envelope POSTed back, exactly what the page sends.
+  const g1 = await api('/api/deals', {
+    title: 'Open spots proof',
+    merchant: merchant.publicKey(), openSlots: 3, shareEach: '2',
+    asset: { code: 'XLM' }, expirySeconds: 900, joinSeconds: 900,
+  });
+  const tg1 = tokenOf(g1);
+  const signEarly = await api(`/api/deals/${tg1}/sign`, { signedXdr: 'AAAA' });
+  const merchantJoin = await api(`/api/deals/${tg1}/join`, { address: merchant.publicKey() });
+  const badJoin = await api(`/api/deals/${tg1}/join`, { address: 'not-an-address' });
+  const join1 = await api(`/api/deals/${tg1}/join`, { address: buyers[0].publicKey() });
+  const dupJoin = await api(`/api/deals/${tg1}/join`, { address: buyers[0].publicKey() });
+  await api(`/api/deals/${tg1}/join`, { address: buyers[1].publicKey() });
+  const join3 = await api(`/api/deals/${tg1}/join`, { address: buyers[2].publicKey() });
+  const lateJoin = await api(`/api/deals/${tg1}/join`, { address: outsider.publicKey() });
+  const mBeforeG1 = await xlm(merchant.publicKey());
+  for (const b of buyers) {
+    r = await api(`/api/deals/${tg1}/sign`,
+      { signedXdr: signXdr(join3.data.unsignedXdr, b) });
+  }
+  record('G1', 'open spots: no addresses upfront, locks when full, settles via paste-XDR',
+    g1.data.status === 'filling' && g1.data.unsignedXdr === null &&
+      signEarly.status === 409 && merchantJoin.status === 400 && badJoin.status === 400 &&
+      join1.data.claimedCount === 1 && dupJoin.status === 409 &&
+      join3.data.status === 'open' && Boolean(join3.data.unsignedXdr) &&
+      lateJoin.status === 409 && r.data.status === 'settled' &&
+      await xlm(merchant.publicKey()) - mBeforeG1 === 6,
+    `filling->${join3.data.status}->${r.data.status} ${r.data.resultHash}, ` +
+    `early sign ${signEarly.status}, dup join ${dupJoin.status}, late join ${lateJoin.status}`);
+
+  // G2: merchant releases a squatted spot, a stale claim frees itself,
+  // and cancelling a filling deal closes joining.
+  const g2 = await api('/api/deals', {
+    merchant: merchant.publicKey(), openSlots: 2, shareEach: '1',
+    asset: { code: 'XLM' }, expirySeconds: 900, joinSeconds: 900, claimSeconds: 5,
+  });
+  const tg2 = tokenOf(g2);
+  await api(`/api/deals/${tg2}/join`, { address: outsider.publicKey() });
+  const badRelease = await api(`/api/deals/${tg2}/release`,
+    { adminToken: 'wrong', address: outsider.publicKey() });
+  const released = await api(`/api/deals/${tg2}/release`,
+    { adminToken: g2.data.adminToken, address: outsider.publicKey() });
+  await api(`/api/deals/${tg2}/join`, { address: buyers[0].publicKey() });
+  await new Promise(res => setTimeout(res, 6000));
+  const afterClaimExpiry = await api(`/api/deals/${tg2}`);
+  const cancelledFilling = await api(`/api/deals/${tg2}/cancel`,
+    { adminToken: g2.data.adminToken });
+  const joinCancelled = await api(`/api/deals/${tg2}/join`,
+    { address: buyers[1].publicKey() });
+  record('G2', 'release frees a spot, stale claim expires, cancel while filling closes joining',
+    badRelease.status === 403 && released.data.claimedCount === 0 &&
+      afterClaimExpiry.data.claimedCount === 0 &&
+      cancelledFilling.data.status === 'cancelled' && joinCancelled.status === 410,
+    `release ${released.data.claimedCount} claimed, after hold ${afterClaimExpiry.data.claimedCount}, ` +
+    `cancel ${cancelledFilling.data.status}, join after ${joinCancelled.status}`);
+
+  // G3: join window closes before the group fills. Nobody charged.
+  const g3 = await api('/api/deals', {
+    merchant: merchant.publicKey(), openSlots: 3, shareEach: '1',
+    asset: { code: 'XLM' }, expirySeconds: 900, joinSeconds: 5,
+  });
+  const tg3 = tokenOf(g3);
+  await api(`/api/deals/${tg3}/join`, { address: buyers[0].publicKey() });
+  await new Promise(res => setTimeout(res, 6000));
+  const g3View = await api(`/api/deals/${tg3}`);
+  record('G3', 'unfilled open deal expires at join deadline',
+    g3View.data.status === 'expired', `${g3View.data.status}: ${g3View.data.statusReason}`);
+
+  // G4: cancel racing a submit in flight cannot overwrite the settle.
+  const g4 = await mkDeal({ buyers: buyers.map(b => ({ address: b.publicKey(), share: '1' })) });
+  const tg4 = tokenOf(g4);
+  await api(`/api/deals/${tg4}/sign`, { signedXdr: signXdr(g4.data.unsignedXdr, buyers[0]) });
+  await api(`/api/deals/${tg4}/sign`, { signedXdr: signXdr(g4.data.unsignedXdr, buyers[1]) });
+  const realSubmit2 = server.submitTransaction.bind(server);
+  server.submitTransaction = async tx => {
+    await new Promise(res => setTimeout(res, 3000));
+    return realSubmit2(tx);
+  };
+  let cancelDuringSubmit;
+  try {
+    const lastSign = api(`/api/deals/${tg4}/sign`,
+      { signedXdr: signXdr(g4.data.unsignedXdr, buyers[2]) });
+    for (let i = 0; i < 50; i++) {
+      const view = await api(`/api/deals/${tg4}`);
+      if (view.data.signedCount === 3) break;
+      await new Promise(res => setTimeout(res, 200));
+    }
+    cancelDuringSubmit = await api(`/api/deals/${tg4}/cancel`,
+      { adminToken: g4.data.adminToken });
+    r = await lastSign;
+  } finally { server.submitTransaction = realSubmit2; }
+  record('G4', 'cancel during submit is refused, settled state stands',
+    cancelDuringSubmit.status === 409 && r.data.status === 'settled',
+    `cancel ${cancelDuringSubmit.status}, final ${r.data.status} ${r.data.resultHash}`);
+
+  // G5: Varial page wiring, checked as code. This is not an extension
+  // test: no browser popup runs here, and the README says so plainly.
+  const pageHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  record('G5', 'Varial wiring: pinned SDK, explicit passphrase and address, sign-only page',
+    pageHtml.includes('@stellar/varial-sdk@7.0.0') &&
+      pageHtml.includes('networkPassphrase: TESTNET, address: walletAddress') &&
+      pageHtml.includes('isConnected') &&
+      pageHtml.includes('signerAddress') &&
+      pageHtml.includes('getNetworkDetails') &&
+      !pageHtml.includes('submitTransaction'),
+    'static wiring check only, extension popup still needs a human test');
+
+  // G6: a filling open deal survives a restart with its claimed spot,
+  // then fills, locks and settles on the new server.
+  const g6File = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'snapsplit-open-')), 'deals.json');
+  const g6Coord = Keypair.random();
+  await fundTestnetAccount(g6Coord.publicKey());
+  let g6App = createServer({ coordinatorPool: [g6Coord.secret()], dataFile: g6File });
+  await new Promise(res => g6App.listen(0, res));
+  let g6Base = `http://127.0.0.1:${g6App.address().port}`;
+  const g6Api = async (pathname, body) => {
+    const res = await fetch(g6Base + pathname, {
+      method: body !== undefined ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  const g6 = await g6Api('/api/deals', {
+    title: 'Open restart proof', merchant: merchant.publicKey(),
+    openSlots: 2, shareEach: '1', asset: { code: 'XLM' },
+    expirySeconds: 900, joinSeconds: 900,
+  });
+  const tg6 = g6.data.dealPath.split('t=')[1];
+  await g6Api(`/api/deals/${tg6}/join`, { address: buyers[0].publicKey() });
+  await new Promise(res => g6App.close(res));
+  g6App = createServer({ coordinatorPool: [], dataFile: g6File });
+  await new Promise(res => g6App.listen(0, res));
+  g6Base = `http://127.0.0.1:${g6App.address().port}`;
+  const g6After = await g6Api(`/api/deals/${tg6}`);
+  const g6Locked = await g6Api(`/api/deals/${tg6}/join`, { address: buyers[1].publicKey() });
+  await g6Api(`/api/deals/${tg6}/sign`, { signedXdr: signXdr(g6Locked.data.unsignedXdr, buyers[0]) });
+  r = await g6Api(`/api/deals/${tg6}/sign`, { signedXdr: signXdr(g6Locked.data.unsignedXdr, buyers[1]) });
+  record('G6', 'filling open deal survives restart, then locks and settles',
+    g6After.data.status === 'filling' && g6After.data.claimedCount === 1 &&
+      g6Locked.data.status === 'open' && r.data.status === 'settled',
+    `after restart ${g6After.data.status} ${g6After.data.claimedCount} claimed, final ${r.data.status} ${r.data.resultHash}`);
+  g6App.close();
+
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
   const failed = results.filter(x => x.result === 'FAIL');

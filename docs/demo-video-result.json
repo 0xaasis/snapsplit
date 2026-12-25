@@ -1,0 +1,51 @@
+{
+  "run_at": "2026-12-25T09:34:31.624Z",
+  "merchant": "GAAE25...KUWU",
+  "buyers": [
+    "GCW7K7...UD7F",
+    "GC4JK3...JJUR",
+    "GACXB5...5IA2"
+  ],
+  "merchant_xlm_before": "10000.0000000",
+  "merchant_xlm_at_2of3": "10000.0000000",
+  "success_tx": "c2907b2e1e9a14db6002c30b86b2601d9ed4185c1cee8ea9f30704c39eefaa34",
+  "success_explorer": "https://stellar.expert/explorer/testnet/tx/c2907b2e1e9a14db6002c30b86b2601d9ed4185c1cee8ea9f30704c39eefaa34",
+  "merchant_xlm_after": "10030.0000000",
+  "blocked_status": "blocked",
+  "blocked_reason": "Buyer 3 (GACXB5...5IA2) does not have enough XLM yet. They need 9995 XLM available on top of the small account reserve. Top up that wallet, then check again.",
+  "fail_tx": "4f0c3f3453b1621b18bdf95b96b1a26dc35ea403e0f338785cbe4dee62d12963",
+  "fail_explorer": "https://stellar.expert/explorer/testnet/tx/4f0c3f3453b1621b18bdf95b96b1a26dc35ea403e0f338785cbe4dee62d12963",
+  "fail_codes": {
+    "transaction": "tx_failed",
+    "operations": [
+      "op_success",
+      "op_success",
+      "op_underfunded"
+    ]
+  },
+  "balances_before_fail": {
+    "merchant": "10030.0000000",
+    "buyers": [
+      "9990.0000000",
+      "9990.0000000",
+      "9990.0000000"
+    ],
+    "coordinator": "10000.0000000"
+  },
+  "balances_after_fail": {
+    "merchant": "10030.0000000",
+    "buyers": [
+      "9990.0000000",
+      "9990.0000000",
+      "9990.0000000"
+    ],
+    "coordinator": "9999.9999700"
+  },
+  "coordinator_fee_xlm": "0.0000300",
+  "merchant_usdc_before_path": "0.0000000",
+  "path_pay_expected": "2.6839458",
+  "path_pay_up_to": "2.9523404",
+  "path_tx": "0d647c351ee4850ad712b7447bc287677ad0289fc734c2e95b26ca18c023bec9",
+  "path_explorer": "https://stellar.expert/explorer/testnet/tx/0d647c351ee4850ad712b7447bc287677ad0289fc734c2e95b26ca18c023bec9",
+  "merchant_usdc_after_path": "15.0000000"
+}

@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-24T18:15:04.037Z",
+  "runAt": "2026-12-25T09:50:04.176Z",
   "results": [
     {
       "id": "A1",
@@ -83,7 +83,7 @@
       "id": "C5",
       "name": "settled envelope resubmitted + fee-bumped copy apply zero extra times",
       "result": "PASS",
-      "evidence": "hash 2425a6ed3d71a7ba01b7e1294bfaf26c9aed397038e44082acfe2962fcdfab2e, resubmit horizon returned the already-applied result, fee-bump tx_fee_bump_inner_failed, merchant +30"
+      "evidence": "hash cf2e5db44f4e79f99fb1760f965538b75d804b13de0f96e97f6bb15dcc0660bd, resubmit horizon returned the already-applied result, fee-bump tx_fee_bump_inner_failed, merchant +30"
     },
     {
       "id": "D2a",
@@ -95,7 +95,7 @@
       "id": "C1",
       "name": "sign-then-spend caught by pre-flight, no submit",
       "result": "PASS",
-      "evidence": "blocked: Buyer 1 (GAECYV...NXTD) does not have enough XLM yet. They need 9980 XLM available on top of the small account reserve. Top up that wallet, then check again."
+      "evidence": "blocked: Buyer 1 (GCVZMS...UNMW) does not have enough XLM yet. They need 9980 XLM available on top of the small account reserve. Top up that wallet, then check again."
     },
     {
       "id": "C2",
@@ -107,13 +107,13 @@
       "id": "C3",
       "name": "missing merchant trustline blocks submit with reason",
       "result": "PASS",
-      "evidence": "The merchant has no USDC trustline for this issuer yet. The merchant needs to add that trustline in their wallet, then check again. Buyer 1 (GAECYV...NXTD) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 2 (GDD7S7...ONLZ) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 3 (GASILI...DU77) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again."
+      "evidence": "The merchant has no USDC trustline for this issuer yet. The merchant needs to add that trustline in their wallet, then check again. Buyer 1 (GCVZMS...UNMW) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 2 (GAZFTG...EVK2) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 3 (GC232C...77GA) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again."
     },
     {
       "id": "C4",
       "name": "never-completed deal expires, nobody charged, coordinator sequence untouched",
       "result": "PASS",
-      "evidence": "status expired, coordinator seq 27584285724639232 -> 27584285724639232"
+      "evidence": "status expired, coordinator seq 27632423718092800 -> 27632423718092800"
     },
     {
       "id": "D2b",
@@ -137,7 +137,7 @@
       "id": "E2",
       "name": "draining one coordinator leaves other deals untouched",
       "result": "PASS",
-      "evidence": "deal2 settled df0f53b10608bcf165706fa3745671a45436f98b2dc7226a05d9bd37c1154659"
+      "evidence": "deal2 settled d7e7eb1caab23861e05b6ade059e91b9a40f9ad515af429e9cba35a9cda566de"
     },
     {
       "id": "D1",
@@ -167,7 +167,7 @@
       "id": "E3",
       "name": "Horizon timeouts retry the same envelope, settles once",
       "result": "PASS",
-      "evidence": "attempts 3, status settled, hash fa471d8aa4e77e3efcefa1abe796dfdd576faadfecfccfef9271966570ba828f"
+      "evidence": "attempts 3, status settled, hash 78fc785537be1b49b77ca22d49406063a8d3bb7c4b11841479c91803d139de20"
     },
     {
       "id": "F1",
@@ -197,19 +197,55 @@
       "id": "F5",
       "name": "open deal survives restart with title and signatures, then settles",
       "result": "PASS",
-      "evidence": "after restart signed 1, final settled a752c90ca770e5f3fe00541acde78652ebfd5a785d6c6e1680f78ae60b490ba2"
+      "evidence": "after restart signed 1, final settled cee8377291f8fd3d169b0fe9a0211cc35d3842189be1786f3395f65793440a4c"
     },
     {
       "id": "F6",
       "name": "multisig threshold above master weight flagged in pre-flight",
       "result": "PASS",
-      "evidence": "Buyer 1 (GA6E3P...F5MW) wallet needs more than one signature to pay (multisig threshold 2, this key has weight 1). SnapSplit v1 works with single-signer wallets, so this buyer cannot join as set up."
+      "evidence": "Buyer 1 (GAQFUS...UMZQ) wallet needs more than one signature to pay (multisig threshold 2, this key has weight 1). SnapSplit v1 works with single-signer wallets, so this buyer cannot join as set up."
     },
     {
       "id": "F7",
       "name": "path deal settles: buyers pay XLM, merchant gets exact 5 USDC",
       "result": "PASS",
-      "evidence": "settled c22ece450d3dd876223d514cc6efd6ebdb8b90869c92d74391361f809e489726, merchant USDC +5"
+      "evidence": "settled 872e4421bde841a6e43933afc974c41eef3ee61d14113ceac0b8f66547cd5471, merchant USDC +5"
+    },
+    {
+      "id": "G1",
+      "name": "open spots: no addresses upfront, locks when full, settles via paste-XDR",
+      "result": "PASS",
+      "evidence": "filling->open->settled 0aa0993a308492af15f8a8f550b6d65f59a735a3886994bab3335f7eefa17463, early sign 409, dup join 409, late join 409"
+    },
+    {
+      "id": "G2",
+      "name": "release frees a spot, stale claim expires, cancel while filling closes joining",
+      "result": "PASS",
+      "evidence": "release 0 claimed, after hold 0, cancel cancelled, join after 410"
+    },
+    {
+      "id": "G3",
+      "name": "unfilled open deal expires at join deadline",
+      "result": "PASS",
+      "evidence": "expired: The join window closed before every spot was claimed. Nobody was charged."
+    },
+    {
+      "id": "G4",
+      "name": "cancel during submit is refused, settled state stands",
+      "result": "PASS",
+      "evidence": "cancel 409, final settled 796e9d01a37c3ae3ea4af02cbf74e378aa02e787fcaa122e8db9d98ca4cecdb1"
+    },
+    {
+      "id": "G5",
+      "name": "Varial wiring: pinned SDK, explicit passphrase and address, sign-only page",
+      "result": "PASS",
+      "evidence": "static wiring check only, extension popup still needs a human test"
+    },
+    {
+      "id": "G6",
+      "name": "filling open deal survives restart, then locks and settles",
+      "result": "PASS",
+      "evidence": "after restart filling 1 claimed, final settled bf42138d551a09f2d0ad6f39f6cb67d14555b3ce8b36af74eb342896ca265583"
     }
   ]
 }

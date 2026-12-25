@@ -9,15 +9,19 @@ the right. Speak plain, show the hashes, do not rush the fail scene.
 one person fronts the whole amount and chases everyone else. Here,
 nobody pays unless everybody pays."
 
-Show: the create page, title filled in, three buyers, 10 XLM each.
+Show: the create page, title filled in, open spots mode, three spots
+at 10 XLM each. The merchant pastes no buyer addresses.
 
 ## 0:10 to 0:35, scene 1, it settles
 
-Create the deal. Copy the group link. Open it.
+Create the deal. Copy the group link. Open it as buyer 1 and claim a
+spot. Claim the other two spots. Point at the deal locking when the
+group fills.
 
-"Each buyer sees the merchant, the total, and their own share before
-connecting anything. Signing is not paying. The money only moves if
-the whole group settles."
+"The merchant never collected addresses. Each buyer claims a spot
+from the link. When the group is full the deal locks, and only then
+does anyone sign. Signing is not paying. The money only moves if the
+whole group settles."
 
 Sign as buyer 1 and buyer 2. Point at "2 of 3 signed, merchant still
 has nothing." Sign as buyer 3.
@@ -55,7 +59,7 @@ hash.
 ## 1:15 to 1:30, close
 
 "No escrow, no pool, no contract. Stellar atomic transactions are the
-contract. 35 attack tests against the real API, `npm test`. Fresh
+contract. 41 attack tests against the real API, `npm test`. Fresh
 proof every run, `npm run demo`. Testnet only, and the README says
 exactly what is not proven yet."
 

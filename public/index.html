@@ -52,8 +52,27 @@
       <option value="USDC">USDC (Circle testnet issuer)</option>
       <option value="USDC_XLM">Merchant gets USDC, buyers pay XLM</option>
     </select>
-    <label>Buyers, one per line: address, share</label>
-    <textarea id="buyers" placeholder="G... , 10&#10;G... , 10&#10;G... , 10"></textarea>
+    <label>Who are the buyers?</label>
+    <select id="mode">
+      <option value="open">Open spots. Buyers join from the link, no addresses needed now</option>
+      <option value="named">I know the buyers. I will paste their addresses</option>
+    </select>
+    <div id="openFields">
+      <label>Open spots (2 to 19)</label>
+      <input id="slots" type="number" value="3" min="2" max="19">
+      <label>Share each buyer pays</label>
+      <input id="shareEach" type="text" value="10" autocomplete="off">
+      <label>Join window (minutes, up to 24 hours)</label>
+      <input id="joinWindow" type="number" value="1440" min="1" max="1440">
+      <p>Each buyer opens the link and claims a spot with their own wallet.
+      A claimed spot is held for 2 hours while the group fills, then it frees
+      itself. When the last spot is claimed the deal locks and the signing
+      window starts. Nobody signs before that.</p>
+    </div>
+    <div id="namedFields" hidden>
+      <label>Buyers, one per line: address, share</label>
+      <textarea id="buyers" placeholder="G... , 10&#10;G... , 10&#10;G... , 10"></textarea>
+    </div>
     <label>Signing window (minutes, up to 24 hours)</label>
     <input id="expiry" type="number" value="15" min="1" max="1440">
     <p class="note">A signature cannot be taken back. Once everyone signs, the deal can
@@ -69,13 +88,14 @@
   <section id="deal" class="card" hidden>
     <div id="dealBody">Loading deal...</div>
     <div id="signArea"></div>
+    <div id="dealDetails"></div>
     <p id="dealErr" class="err"></p>
   </section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const token = new URLSearchParams(location.search).get('t');
+let token = new URLSearchParams(location.search).get('t');
 const USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
 const TESTNET = 'Test SDF Network ; September 2015';
 const TERMINAL = ['settled', 'failed', 'expired', 'cancelled'];
@@ -90,6 +110,17 @@ async function api(path, options) {
   if (!res.ok) throw new Error(data.error || 'request failed');
   return data;
 }
+// The hosted demo keeps deal state inside the link itself. When the
+// server hands back a newer link, follow it so the address bar always
+// carries the latest signatures.
+function adoptLink(data) {
+  if (!data || !data.dealPath) return;
+  const next = new URLSearchParams(data.dealPath.split('?')[1] || '').get('t');
+  if (next && next !== token) {
+    token = next;
+    history.replaceState(null, '', data.dealPath);
+  }
+}
 async function copyText(text, btn) {
   try {
     await navigator.clipboard.writeText(text);
@@ -101,27 +132,40 @@ async function copyText(text, btn) {
 
 if (!token) {
   $('create').hidden = false;
+  $('mode').onchange = () => {
+    $('openFields').hidden = $('mode').value !== 'open';
+    $('namedFields').hidden = $('mode').value !== 'named';
+  };
   $('createBtn').onclick = async () => {
     $('createErr').textContent = '';
     $('createBtn').disabled = true;
     $('createBtn').textContent = 'Creating deal...';
     try {
-      const buyers = $('buyers').value.trim().split('\n').filter(Boolean).map(line => {
-        const [address, share] = line.split(',').map(s => s.trim());
-        return { address, share };
-      });
       const choice = $('asset').value;
       const body = {
         title: $('title').value.trim(),
-        merchant: $('merchant').value.trim(), buyers,
+        merchant: $('merchant').value.trim(),
         asset: choice === 'XLM' ? { code: 'XLM' } : { code: 'USDC', issuer: USDC_ISSUER },
         expirySeconds: Number($('expiry').value) * 60,
       };
+      if ($('mode').value === 'open') {
+        body.openSlots = Number($('slots').value);
+        body.shareEach = $('shareEach').value.trim();
+        body.joinSeconds = Number($('joinWindow').value) * 60;
+      } else {
+        body.buyers = $('buyers').value.trim().split('\n').filter(Boolean).map(line => {
+          const [address, share] = line.split(',').map(s => s.trim());
+          return { address, share };
+        });
+      }
       if (choice === 'USDC_XLM') body.payAsset = { code: 'XLM' };
       const created = await api('/api/deals', { method: 'POST', body: JSON.stringify(body) });
       const link = location.origin + created.dealPath;
       $('createDone').innerHTML =
-        '<div class="note"><b>Group link</b> (send this to the buyers):<br>' +
+        '<div class="note"><b>Group link</b> (' +
+        (created.mode === 'open'
+          ? 'send this to the group. Each buyer claims a spot from it'
+          : 'send this to the buyers') + '):<br>' +
         '<span class="mono">' + esc(link) + '</span><br>' +
         '<button class="ghost small" id="copyLink">Copy group link</button><br><br>' +
         '<a href="' + esc(created.dealPath) + '">Open the deal page</a></div>' +
@@ -146,6 +190,7 @@ async function loadDeal() {
   if (busy) return; // a submit or sign is in flight, let it land first
   try {
     deal = await api('/api/deals/' + encodeURIComponent(token));
+    adoptLink(deal);
     render();
     if (TERMINAL.includes(deal.status)) {
       clearInterval(pollTimer);
@@ -156,15 +201,19 @@ async function loadDeal() {
   }
 }
 
+function deadline() {
+  return (deal.status === 'filling' || deal.status === 'locking')
+    ? deal.joinExpiresAt : deal.expiresAt;
+}
 function countdown() {
-  const ms = new Date(deal.expiresAt) - Date.now();
+  const ms = new Date(deadline()) - Date.now();
   if (ms <= 0) return 'window closed';
   const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  return (h ? h + 'h ' : '') + m + 'm ' + String(s % 60).padStart(2, '0') + 's left to sign';
+  return (h ? h + 'h ' : '') + m + 'm ' + String(s % 60).padStart(2, '0') + 's left';
 }
 function expiryText() {
-  return new Date(deal.expiresAt).toLocaleString([], {
+  return new Date(deadline()).toLocaleString([], {
     weekday: 'short', hour: 'numeric', minute: '2-digit',
     day: 'numeric', month: 'short',
   });
@@ -175,6 +224,8 @@ function statusHeadline(d) {
   if (d.status === 'expired') return 'Time ran out. Nobody was charged.';
   if (d.status === 'cancelled') return 'Cancelled. Nobody was charged.';
   if (d.status === 'blocked') return 'Everyone signed, but one thing needs fixing first.';
+  if (d.status === 'filling') return 'Spots are open. Claim yours below.';
+  if (d.status === 'locking') return 'Group is full. Locking the deal...';
   return 'Waiting for signatures.';
 }
 
@@ -187,7 +238,7 @@ function render() {
   html += '<div class="big">' + esc(d.total) + ' ' + esc(d.asset.code) + ' group deal</div>';
   html += '<p>Merchant gets paid only if every buyer signs and every payment works, in one Stellar transaction. ' +
     'If anyone cannot pay, the whole thing fails and no buyer balance moves.</p>';
-  if (mine && !TERMINAL.includes(d.status)) {
+  if (mine && !TERMINAL.includes(d.status) && d.status !== 'filling' && d.status !== 'locking') {
     html += '<div class="note">Your share<div class="share-big">' + esc(mine.share) + ' ' +
       esc(d.asset.code) + '</div>' +
       (d.payAsset ? 'You pay in XLM: about ' + esc(mine.payExpected) + ' XLM, never more than ' +
@@ -195,45 +246,69 @@ function render() {
       (mine.signed ? 'You already signed. Nothing is charged until the whole group settles.'
         : 'Signing is not paying. You are only charged if the whole group settles.') + '</div>';
   }
-  html += '<div class="row"><span>Merchant</span><span class="mono">' + esc(d.merchant) + '</span></div>';
-  if (d.asset.issuer) html += '<div class="row"><span>Asset issuer</span><span class="mono">' + esc(d.asset.issuer) + '</span></div>';
-  html += '<div class="row"><span>Network</span><span>Stellar Testnet</span></div>';
-  html += '<div class="row"><span>Signed</span><span><b>' + d.signedCount + ' of ' + d.buyerCount + '</b></span></div>';
-  if (d.status === 'open' || d.status === 'blocked') {
-    html += '<div class="row"><span>Signing closes</span><span>' + esc(expiryText()) +
+  let details = '';
+  details += '<div class="row"><span>Merchant</span><span class="mono">' + esc(d.merchant) + '</span></div>';
+  if (d.asset.issuer) details += '<div class="row"><span>Asset issuer</span><span class="mono">' + esc(d.asset.issuer) + '</span></div>';
+  details += '<div class="row"><span>Network</span><span>Stellar Testnet</span></div>';
+  if (d.mode === 'open' && (d.status === 'filling' || d.status === 'locking')) {
+    details += '<div class="row"><span>Spots claimed</span><span><b>' + d.claimedCount +
+      ' of ' + d.slots + '</b></span></div>';
+    details += '<div class="row"><span>Share each</span><span>' + esc(d.shareEach) + ' ' +
+      esc(d.asset.code) + '</span></div>';
+    details += '<div class="row"><span>Joining closes</span><span>' + esc(expiryText()) +
       '<br><span id="cd">' + countdown() + '</span></span></div>';
+  } else {
+    details += '<div class="row"><span>Signed</span><span><b>' + d.signedCount + ' of ' + d.buyerCount + '</b></span></div>';
+    if (d.status === 'open' || d.status === 'blocked') {
+      details += '<div class="row"><span>Signing closes</span><span>' + esc(expiryText()) +
+        '<br><span id="cd">' + countdown() + '</span></span></div>';
+    }
+    if (d.txHashShort) {
+      details += '<div class="row"><span>Transaction</span><span class="mono">' + esc(d.txHashShort) + '...</span></div>';
+    }
   }
-  html += '<div class="row"><span>Transaction</span><span class="mono">' + esc(d.txHashShort) + '...</span></div>';
-  html += '<p>Tap your row so the page knows which share is yours.</p>';
+  details += '<p>' + (d.status === 'filling'
+    ? 'Claimed spots and open spots:' : 'Tap your row so the page knows which share is yours.') + '</p>';
   for (const b of d.buyers) {
+    if (!b.address) {
+      details += '<div class="row"><span>Open spot<br>' + esc(b.share) + ' ' + esc(d.asset.code) +
+        '</span><span class="pill">open</span></div>';
+      continue;
+    }
     const isMine = mineAddr === b.address;
-    html += '<div class="row buyer-row' + (isMine ? ' mine' : '') + '" data-addr="' + esc(b.address) +
+    details += '<div class="row buyer-row' + (isMine ? ' mine' : '') + '" data-addr="' + esc(b.address) +
       '" title="This is me"><span class="mono">' + esc(b.address.slice(0, 8)) + '...' + esc(b.address.slice(-4)) +
       '<br>' + esc(b.share) + ' ' + esc(d.asset.code) +
-      (d.payAsset ? ' (pay up to ' + esc(b.payUpTo) + ' XLM)' : '') +
+      (d.payAsset && b.payUpTo ? ' (pay up to ' + esc(b.payUpTo) + ' XLM)' : '') +
       (isMine ? '<br><b>this is you</b>' : '') + '</span>' +
-      '<span class="pill' + (b.signed ? ' ok' : '') + '">' + (b.signed ? 'signed' : 'waiting') + '</span></div>';
+      '<span class="pill' + (b.signed ? ' ok' : '') + '">' +
+      (b.signed ? 'signed' : (d.status === 'filling' || d.status === 'locking' ? 'claimed' : 'waiting')) +
+      '</span></div>';
+  }
+  if (d.lockError && d.status === 'filling') {
+    details += '<div class="note warn">' + esc(d.lockError) + '</div>';
   }
   if (d.checks && !d.checks.ok && (d.status === 'open' || d.status === 'blocked')) {
-    html += '<div class="note warn"><b>Before this can settle:</b><br>' +
+    details += '<div class="note warn"><b>Before this can settle:</b><br>' +
       d.checks.problems.map(esc).join('<br>') + '</div>';
   }
   if (d.status === 'settled') {
-    html += '<div class="note"><b>' + statusHeadline(d) + '</b> The merchant received ' +
+    details += '<div class="note"><b>' + statusHeadline(d) + '</b> The merchant received ' +
       esc(d.total) + ' ' + esc(d.asset.code) + ' in one transaction.<br>' +
       '<a href="' + esc(d.explorerUrl) + '" target="_blank" rel="noreferrer">See it on the explorer</a>' +
       '<br><span class="mono">' + esc(d.resultHash) + '</span></div>';
-  } else if (d.status !== 'open') {
-    html += '<div class="note"><b>' + statusHeadline(d) + '</b><br>' + esc(d.statusReason || '') +
+  } else if (d.status !== 'open' && d.status !== 'filling' && d.status !== 'locking') {
+    details += '<div class="note"><b>' + statusHeadline(d) + '</b><br>' + esc(d.statusReason || '') +
       (d.explorerUrl ? '<br><a href="' + esc(d.explorerUrl) + '" target="_blank" rel="noreferrer">Explorer link</a>' : '') + '</div>';
   }
   $('dealBody').innerHTML = html;
+  $('dealDetails').innerHTML = details;
   document.querySelectorAll('.buyer-row').forEach(row => {
     row.onclick = () => { selectedAddress = row.dataset.addr; render(); };
   });
   renderSignArea();
   clearInterval(timer);
-  if (d.status === 'open' || d.status === 'blocked') {
+  if (['open', 'blocked', 'filling', 'locking'].includes(d.status)) {
     timer = setInterval(() => { const el = $('cd'); if (el) el.textContent = countdown(); }, 1000);
   }
 }
@@ -244,6 +319,8 @@ function renderSignArea() {
   // person typed or opened, or the paste box wipes itself mid-paste.
   const prevPaste = $('xdrIn') ? $('xdrIn').value : '';
   const prevAdmin = $('adminIn') ? $('adminIn').value : '';
+  const prevJoin = $('joinAddr') ? $('joinAddr').value : '';
+  const prevRelease = $('releaseAddr') ? $('releaseAddr').value : '';
   const pasteWasOpen = $('pasteDetails') ? $('pasteDetails').open : false;
   const adminWasOpen = $('adminDetails') ? $('adminDetails').open : false;
   const hadFocus = document.activeElement && document.activeElement.id;
@@ -251,7 +328,47 @@ function renderSignArea() {
   if (TERMINAL.includes(deal.status)) { area.innerHTML = ''; return; }
   const mine = walletAddress && deal.buyers.find(b => b.address === walletAddress);
   const allSigned = deal.signedCount === deal.buyerCount;
-  let html = '<div class="note"><b>Signing is not paying.</b> Your signature only counts if the whole group signs ' +
+  let html = '';
+  if (deal.status === 'filling' || deal.status === 'locking') {
+    html += '<div class="note"><b>' + statusHeadline(deal) + '</b><br>' +
+      deal.claimedCount + ' of ' + deal.slots + ' spots claimed. Each spot pays ' +
+      esc(deal.shareEach) + ' ' + esc(deal.asset.code) +
+      (deal.payAsset ? ' (paid in XLM, exact cap shown when the deal locks)' : '') +
+      '. Joining closes ' + esc(expiryText()) + '. Claiming a spot is not paying ' +
+      'and not signing. When the last spot is claimed the deal locks, then ' +
+      'everyone signs on a computer.</div>';
+    if (deal.status === 'locking') {
+      html += '<p>Locking now. This page updates by itself.</p>';
+    } else if (mine) {
+      html += '<p><b>You have a spot.</b> Your share is ' + esc(mine.share) + ' ' +
+        esc(deal.asset.code) + '. A claimed spot is held for 2 hours while the ' +
+        'group fills. Keep this link and come back to sign when the group is full.</p>';
+    } else if (walletAddress) {
+      html += '<p>Connected wallet: <span class="mono">' + esc(walletAddress) + '</span></p>' +
+        '<button id="joinBtn">Claim my spot for ' + esc(deal.shareEach) + ' ' +
+        esc(deal.asset.code) + '</button>';
+    } else {
+      if (!isMobile) {
+        html += '<button id="connectBtn">Connect Varial wallet</button>' +
+          '<p>Varial is a browser extension. It will ask to share your public address. ' +
+          'Connecting cannot move your money. Set Varial to Test Network first.</p>';
+      } else {
+        html += '<p>On this phone you can claim a spot with your wallet address. ' +
+          'Signing later happens on a computer with the Varial extension.</p>';
+      }
+      html += '<label>Or claim with your wallet address</label>' +
+        '<input id="joinAddr" placeholder="G..." autocomplete="off">' +
+        '<p>Double-check this address is yours. The deal will ask this wallet to ' +
+        'sign and pay its share. A wrong address takes a spot nobody can sign for, ' +
+        'until the hold runs out or the merchant releases it.</p>' +
+        '<button class="ghost" id="joinAddrBtn">Claim spot with this address</button>';
+    }
+    if (deal.status === 'filling' && deal.spotsOpen === 0) {
+      html += '<p>The group is full but the deal has not locked yet.</p>' +
+        '<button id="lockBtn">Try locking again</button>';
+    }
+  } else {
+  html += '<div class="note"><b>Signing is not paying.</b> Your signature only counts if the whole group signs ' +
     'before the window closes at ' + esc(expiryText()) + '. Keep your share in your wallet until it settles. ' +
     'Once everyone signs, this can settle any time before expiry, and a signature cannot be taken back.</div>';
 
@@ -270,7 +387,10 @@ function renderSignArea() {
       '<p class="mono">Connected: ' + esc(walletAddress) + '</p>';
   } else if (mine.signed) {
     html += '<p><b>You signed.</b> Nothing is charged yet. ' +
-      (allSigned ? 'Everyone signed, settlement is being tried.' : 'Waiting for the rest of the group.') + '</p>';
+      (allSigned ? 'Everyone signed, settlement is being tried.'
+        : 'Waiting for the rest of the group. If someone does not see your ' +
+          'signature on their copy of the link, send them the link in your ' +
+          'address bar, it carries the latest state.') + '</p>';
   } else {
     if (deal.checks && !deal.checks.ok) {
       html += '<div class="note warn">Heads up: something above needs fixing before this can settle. ' +
@@ -291,30 +411,51 @@ function renderSignArea() {
     html += '<button class="ghost" id="checkBtn">Check balances again</button>';
   }
 
+  }
+  if (deal.unsignedXdr) {
   html += '<details id="pasteDetails"><summary>Sign another way (paste a signed transaction)</summary>' +
     '<p>On a computer you can also sign the transaction below in any Stellar wallet and paste the signed result back.</p>' +
     '<label>Transaction to sign (XDR)</label><textarea id="xdrOut" readonly>' + esc(deal.unsignedXdr) + '</textarea>' +
     '<label>Signed transaction (XDR)</label><textarea id="xdrIn"></textarea>' +
     '<button class="ghost" id="pasteBtn">Send signed transaction</button></details>';
+  }
 
-  html += '<details id="adminDetails"><summary>Merchant: cancel this deal</summary>' +
+  html += '<details id="adminDetails"><summary>Merchant: ' +
+    (deal.status === 'filling' ? 'release a spot, or cancel this deal' : 'cancel this deal') +
+    '</summary>' +
     '<p>Cancelling kills every collected signature. Nobody is charged. ' +
     'Paste the admin token from when the deal was created.</p>' +
     '<label>Admin token</label><input id="adminIn" autocomplete="off">' +
+    (deal.status === 'filling'
+      ? '<label>Release this claimed address (frees the spot)</label>' +
+        '<input id="releaseAddr" placeholder="G..." autocomplete="off">' +
+        '<button class="ghost" id="releaseBtn">Release spot</button><br>'
+      : '') +
     '<button class="ghost" id="cancelBtn">Cancel deal</button></details>';
 
   area.innerHTML = html;
   if ($('xdrIn')) $('xdrIn').value = prevPaste;
   if ($('adminIn')) $('adminIn').value = prevAdmin;
+  if ($('joinAddr')) $('joinAddr').value = prevJoin;
+  if ($('releaseAddr')) $('releaseAddr').value = prevRelease;
   if ($('pasteDetails')) $('pasteDetails').open = pasteWasOpen;
   if ($('adminDetails')) $('adminDetails').open = adminWasOpen;
-  if (hadFocus && $(hadFocus) && (hadFocus === 'xdrIn' || hadFocus === 'adminIn')) {
+  if (hadFocus && $(hadFocus) &&
+      ['xdrIn', 'adminIn', 'joinAddr', 'releaseAddr'].includes(hadFocus)) {
     $(hadFocus).focus();
   }
   const connect = $('connectBtn'), sign = $('signBtn'), paste = $('pasteBtn');
   const retry = $('retryBtn'), check = $('checkBtn'), cancel = $('cancelBtn');
+  const join = $('joinBtn'), joinAddr = $('joinAddrBtn');
+  const release = $('releaseBtn'), lock = $('lockBtn');
   if (connect) connect.onclick = connectWallet;
   if (sign) sign.onclick = signWithWallet;
+  if (join) join.onclick = () => joinDeal(walletAddress, join);
+  if (joinAddr) joinAddr.onclick = () => joinDeal($('joinAddr').value.trim(), joinAddr);
+  if (release) release.onclick = () => postAction('/release',
+    { adminToken: $('adminIn').value.trim(), address: $('releaseAddr').value.trim() },
+    release, 'Releasing...');
+  if (lock) lock.onclick = () => postAction('/lock', {}, lock, 'Locking...');
   if (paste) paste.onclick = () => postAction('/sign',
     { signedXdr: $('xdrIn').value.trim() }, paste, 'Sending signature...');
   if (retry) retry.onclick = () => postAction('/submit', {}, retry, 'Settling...');
@@ -337,6 +478,7 @@ async function postAction(action, body, btn, busyText) {
     deal = await api('/api/deals/' + encodeURIComponent(token) + action, {
       method: 'POST', body: JSON.stringify(body),
     });
+    adoptLink(deal);
     busy = false;
     render();
     if (TERMINAL.includes(deal.status) && pollTimer) {
@@ -357,6 +499,36 @@ async function varial() {
   return import('https://esm.sh/@stellar/varial-sdk@7.0.0');
 }
 
+function walletError(result, fallback) {
+  if (!result || !result.error) return null;
+  return new Error(result.error.message || String(result.error) || fallback);
+}
+
+// The wallet can switch account or network after connecting, so this
+// runs again right before signing, not only at connect time.
+async function checkWallet(sdk) {
+  const network = await sdk.getNetworkDetails();
+  const netErr = walletError(network, 'could not read the wallet network');
+  if (netErr) throw netErr;
+  if (network.networkPassphrase !== TESTNET) {
+    throw new Error('Varial is not on Test Network. This deal is on Stellar Testnet. ' +
+      'Switch network in Varial, then try again. Nothing was signed.');
+  }
+  const current = await sdk.getAddress();
+  const addrErr = walletError(current, 'could not read the wallet address');
+  if (addrErr) throw addrErr;
+  if (!current.address) {
+    throw new Error('Varial returned no address. Unlock Varial, connect this site, then try again.');
+  }
+  if (walletAddress && current.address !== walletAddress) {
+    walletAddress = current.address;
+    selectedAddress = current.address;
+    render();
+    throw new Error('The Varial account changed. Check the share for the new account on this page, then sign.');
+  }
+  return current.address;
+}
+
 async function connectWallet() {
   $('dealErr').textContent = '';
   const btn = $('connectBtn');
@@ -364,22 +536,46 @@ async function connectWallet() {
   btn.textContent = 'Waiting for Varial...';
   try {
     const sdk = await varial();
+    if (sdk.isConnected) {
+      const installed = await sdk.isConnected();
+      if (!walletError(installed, '') && installed.isConnected === false) {
+        throw new Error('the Varial extension was not found in this browser');
+      }
+    }
     const access = await sdk.requestAccess();
-    if (access.error) throw new Error(access.error.message || access.error || 'wallet refused access');
-    const network = await sdk.getNetworkDetails();
-    if (network.networkPassphrase !== TESTNET) {
-      throw new Error('Varial is on the main network. This deal is on Stellar Testnet. Switch network in Varial, then come back.');
+    const accessErr = walletError(access, 'wallet refused access');
+    if (accessErr) throw accessErr;
+    if (!access.address) {
+      throw new Error('Varial returned no address. Unlock Varial and approve the connection.');
     }
     walletAddress = access.address;
     selectedAddress = access.address;
+    await checkWallet(sdk);
     render();
   } catch (e) {
+    walletAddress = null;
     btn.disabled = false;
     btn.textContent = 'Connect Varial wallet';
     $('dealErr').textContent = 'Could not connect Varial: ' + e.message +
       ' If the extension is not installed, install Varial first, set it to Test Network, ' +
-      'then reload this page. You can still sign with the paste option below.';
+      'then reload this page.' +
+      (deal && deal.unsignedXdr ? ' You can still sign with the paste option below.' : '');
   }
+}
+
+async function joinDeal(address, btn) {
+  $('dealErr').textContent = '';
+  if (!address) { $('dealErr').textContent = 'Paste your wallet address first.'; return; }
+  // Claiming with the connected wallet re-checks network and account
+  // first, so a spot never lands on a mainnet or switched account.
+  if (walletAddress && address === walletAddress) {
+    btn.disabled = true;
+    try { await checkWallet(await varial()); }
+    catch (e) { btn.disabled = false; $('dealErr').textContent = e.message; return; }
+    btn.disabled = false;
+  }
+  selectedAddress = address;
+  await postAction('/join', { address }, btn, 'Claiming your spot...');
 }
 
 async function signWithWallet() {
@@ -389,15 +585,24 @@ async function signWithWallet() {
   btn.textContent = 'Waiting for your signature in Varial...';
   try {
     const sdk = await varial();
+    await checkWallet(sdk);
+    // Sign only. The server is the coordinator and the only submitter.
+    // This page never submits anything to the network itself.
     const result = await sdk.signTransaction(deal.unsignedXdr, {
       networkPassphrase: TESTNET, address: walletAddress,
     });
-    if (result.error) throw new Error(result.error.message || result.error || 'signing was refused');
+    const signErr = walletError(result, 'signing was refused');
+    if (signErr) throw signErr;
+    if (!result.signedTxXdr) throw new Error('Varial returned no signed transaction');
+    if (result.signerAddress && result.signerAddress !== walletAddress) {
+      throw new Error('Varial signed with a different account than the one connected here. Nothing was sent.');
+    }
     btn.textContent = 'Signature received. Sending it in...';
     busy = true;
     deal = await api('/api/deals/' + encodeURIComponent(token) + '/sign', {
       method: 'POST', body: JSON.stringify({ signedXdr: result.signedTxXdr }),
     });
+    adoptLink(deal);
     busy = false;
     render();
   } catch (e) {

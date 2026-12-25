@@ -1,0 +1,15 @@
+# Hosted demo on Cloudflare Pages, free plan, testnet only.
+# Build the bundle, then upload it with deploy-pages.py:
+#   ./build-worker.sh
+#   python3 deploy-pages.py
+# SNAP_TOKEN_SECRET is a Pages secret set in Cloudflare, never here.
+# It encrypts the deal state inside the group link. Rotating it kills
+# every open deal link, so rotate only between deals.
+name = "snapsplit"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]

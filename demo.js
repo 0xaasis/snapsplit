@@ -4,6 +4,8 @@
 // pay: pre-flight stops it, then the same shape submitted raw fails
 // atomically. Scene 3 settles in USDC. Scene 4 is a path payment deal:
 // buyers pay XLM, the merchant receives exact USDC, same one transaction.
+// Scene 5 is an open-slot deal: the merchant never collects addresses,
+// buyers claim spots from the link, the deal locks when full.
 const fs = require('fs');
 const { createServer } = require('./server');
 const {
@@ -29,7 +31,7 @@ async function main() {
   log('SnapSplit demo on Stellar testnet. Making fresh accounts (friendbot)...');
   const merchant = Keypair.random();
   const buyers = [Keypair.random(), Keypair.random(), Keypair.random()];
-  const coordinators = [Keypair.random(), Keypair.random(), Keypair.random(), Keypair.random()];
+  const coordinators = Array.from({ length: 5 }, () => Keypair.random());
   await Promise.all([merchant, ...buyers, ...coordinators]
     .map(kp => fundTestnetAccount(kp.publicKey())));
   log(`merchant ${short(merchant)}, buyers ${buyers.map(short).join(', ')}`);
@@ -220,6 +222,41 @@ async function main() {
   log(`  SETTLED ${pathView.resultHash}`);
   log(`  ${result.path_explorer}`);
   log(`  merchant USDC ${result.merchant_usdc_after} -> ${result.merchant_usdc_after_path}`);
+
+  // Scene 5: open spots. The merchant creates 3 spots at 10 XLM and
+  // sends one link. No buyer address is known at creation. Each buyer
+  // claims a spot, the third claim locks the deal, then everyone signs.
+  log('Scene 5: open spots, merchant knows no buyer address upfront');
+  const merchantXlmBeforeOpen = await balance(merchant.publicKey(), 'XLM');
+  const openDeal = await api('/api/deals', {
+    title: 'Demo open spots',
+    merchant: merchant.publicKey(),
+    openSlots: 3,
+    shareEach: '10',
+    asset: { code: 'XLM' },
+    expirySeconds: 600,
+    joinSeconds: 600,
+  });
+  const openToken = openDeal.dealPath.split('t=')[1];
+  log(`  created ${openDeal.slots} open spots, status ${openDeal.status}, no transaction yet`);
+  let openView = openDeal;
+  for (const buyer of buyers) {
+    openView = await api(`/api/deals/${openToken}/join`, { address: buyer.publicKey() });
+    log(`  ${short(buyer)} claimed a spot, ${openView.claimedCount} of ${openView.slots}, status ${openView.status}`);
+  }
+  if (openView.status !== 'open' || !openView.unsignedXdr) {
+    throw new Error('open deal did not lock when full: ' + openView.status);
+  }
+  log('  group full, deal locked, signing window started');
+  openView = await signAll({ ...openView, dealPath: openDeal.dealPath });
+  if (openView.status !== 'settled') throw new Error('scene 5 did not settle: ' + openView.statusReason);
+  result.open_tx = openView.resultHash;
+  result.open_explorer = explorer(openView.resultHash);
+  result.merchant_xlm_before_open = merchantXlmBeforeOpen;
+  result.merchant_xlm_after_open = await balance(merchant.publicKey(), 'XLM');
+  log(`  SETTLED ${openView.resultHash}`);
+  log(`  ${result.open_explorer}`);
+  log(`  merchant XLM ${result.merchant_xlm_before_open} -> ${result.merchant_xlm_after_open}`);
 
   log('Demo done.');
   fs.writeFileSync('demo-result.json', JSON.stringify(result, null, 2));
