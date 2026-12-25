@@ -1,0 +1,546 @@
+// Gate attack tests from the security checklist, run against the real API
+// on testnet with fresh accounts:  npm test
+// Writes test-results.json. A test that cannot run says so, it never fakes a pass.
+const fs = require('fs');
+const path = require('path');
+const { createServer } = require('../server');
+const {
+  server, PASSPHRASE, Keypair, TransactionBuilder, fundTestnetAccount,
+  loadAccountOrNull, balanceEntry, buildDealTx,
+} = require('../lib/stellar');
+const sdk = require('@stellar/stellar-sdk');
+
+const results = [];
+function record(id, name, pass, evidence) {
+  results.push({ id, name, result: pass === null ? 'NOT RUN' : pass ? 'PASS' : 'FAIL', evidence });
+  console.log(`${id} ${results[results.length - 1].result} ${name} - ${evidence}`);
+}
+async function xlm(pub) {
+  const a = await loadAccountOrNull(pub);
+  return a ? Number(balanceEntry(a, 'XLM').balance) : 0;
+}
+function signXdr(xdr, kp, passphrase = PASSPHRASE) {
+  const tx = TransactionBuilder.fromXDR(xdr, passphrase);
+  tx.sign(kp);
+  return tx.toXDR();
+}
+
+async function main() {
+  const merchant = Keypair.random();
+  const buyers = [Keypair.random(), Keypair.random(), Keypair.random()];
+  const outsider = Keypair.random();
+  const coordinators = Array.from({ length: 9 }, () => Keypair.random());
+  await Promise.all([merchant, ...buyers, outsider, ...coordinators]
+    .map(k => fundTestnetAccount(k.publicKey())));
+  const app = createServer({
+    coordinatorPool: coordinators.map(k => k.secret()),
+    signPerMinute: 500,
+    createPerHour: 500,
+    dataFile: null,
+  });
+  await new Promise(r => app.listen(0, r));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  async function api(pathname, body, rawBody) {
+    const res = await fetch(base + pathname, {
+      method: body !== undefined || rawBody ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: rawBody || (body !== undefined ? JSON.stringify(body) : undefined),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, data, headers: res.headers };
+  }
+  const mkDeal = (over = {}) => api('/api/deals', {
+    merchant: merchant.publicKey(),
+    buyers: buyers.map(b => ({ address: b.publicKey(), share: '10' })),
+    asset: { code: 'XLM' }, expirySeconds: 900, ...over,
+  });
+  const tokenOf = d => d.data.dealPath.split('t=')[1];
+
+  // Deal 1 is the tampering target. Its coordinator is pool[0].
+  const deal1 = await mkDeal();
+  const t1 = tokenOf(deal1);
+  const coordAcct = await server.loadAccount(coordinators[0].publicKey());
+  const tampered = (amounts, dest) => {
+    const tx = buildDealTx({
+      coordinatorAccount: coordAcct, merchant: dest || merchant.publicKey(),
+      buyers: buyers.map((b, i) => ({ address: b.publicKey(), shareStroops: BigInt(amounts[i]) * 10000000n })),
+      asset: sdk.Asset.native(), expirySeconds: 900,
+    });
+    tx.sign(buyers[0]);
+    return tx.toXDR();
+  };
+
+  let r = await api(`/api/deals/${t1}/sign`, { signedXdr: tampered([1, 10, 10]) });
+  record('A1', 'lowered own amount rejected', r.status === 400, `status ${r.status}: ${r.data.error}`);
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: tampered([10, 10, 10], outsider.publicKey()) });
+  record('A2', 'destination swap rejected', r.status === 400, `status ${r.status}`);
+  const extraTx = buildDealTx({
+    coordinatorAccount: coordAcct, merchant: merchant.publicKey(),
+    buyers: [...buyers.map(b => ({ address: b.publicKey(), shareStroops: 100000000n })),
+      { address: buyers[0].publicKey(), shareStroops: 50000000n }],
+    asset: sdk.Asset.native(), expirySeconds: 900,
+  });
+  extraTx.sign(buyers[0]);
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: extraTx.toXDR() });
+  record('A3', 'extra payment op rejected', r.status === 400, `status ${r.status}`);
+
+  const foreignTx = TransactionBuilder.fromXDR(deal1.data.unsignedXdr, PASSPHRASE);
+  foreignTx.sign(buyers[0]); foreignTx.sign(outsider);
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: foreignTx.toXDR() });
+  const afterA4 = await api(`/api/deals/${t1}`);
+  record('A4', 'extra foreign signature rejected, nothing merged',
+    r.status === 400 && afterA4.data.signedCount === 0, `status ${r.status}, signed ${afterA4.data.signedCount}`);
+
+  const sig1 = signXdr(deal1.data.unsignedXdr, buyers[0]);
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: sig1 });
+  const dup = await api(`/api/deals/${t1}/sign`, { signedXdr: sig1 });
+  record('A5', 'duplicate signature POST is idempotent',
+    r.status === 200 && dup.data.duplicate === true && dup.data.signedCount === 1,
+    `signedCount ${dup.data.signedCount}`);
+
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: signXdr(deal1.data.unsignedXdr, outsider) });
+  record('A6', 'wrong wallet signature rejected', r.status === 400, `status ${r.status}: ${r.data.error}`);
+
+  const crafted = TransactionBuilder.fromXDR(deal1.data.unsignedXdr, PASSPHRASE);
+  crafted.signatures.push(new sdk.xdr.DecoratedSignature({
+    hint: buyers[1].signatureHint(), signature: Buffer.alloc(64, 7),
+  }));
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: crafted.toXDR() });
+  record('A7', 'matching hint, garbage signature bytes rejected', r.status === 400, `status ${r.status}`);
+
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: signXdr(deal1.data.unsignedXdr, buyers[1], sdk.Networks.PUBLIC) });
+  record('A8', 'mainnet-passphrase signature rejected with network message',
+    r.status === 400 && /main network/.test(r.data.error), r.data.error);
+
+  const deal2 = await mkDeal();
+  const t2 = tokenOf(deal2);
+  r = await api(`/api/deals/${t2}/sign`, { signedXdr: signXdr(deal1.data.unsignedXdr, buyers[1]) });
+  record('A9', 'signature replayed into another deal rejected', r.status === 400, `status ${r.status}`);
+
+  r = await api(`/api/deals/${t1}/sign`, null, JSON.stringify({ signedXdr: 'A'.repeat(1024 * 1024) }));
+  const junk = await api(`/api/deals/${t1}/sign`, { signedXdr: 'not-base64!!' });
+  const health = await api('/health');
+  record('A11', '1MB junk and malformed XDR rejected, server alive',
+    [400, 413].includes(r.status) && junk.status === 400 && health.status === 200,
+    `big ${r.status}, junk ${junk.status}, health ${health.status}`);
+
+  // B: creation validation (rejected before any coordinator is spent)
+  const many = Array.from({ length: 20 }, () => ({ address: Keypair.random().publicKey(), share: '1' }));
+  r = await mkDeal({ buyers: many });
+  const one = await mkDeal({ buyers: [{ address: buyers[0].publicKey(), share: '10' }] });
+  const zero = await mkDeal({ buyers: buyers.map(b => ({ address: b.publicKey(), share: '0' })) });
+  const neg = await mkDeal({ buyers: buyers.map(b => ({ address: b.publicKey(), share: '-5' })) });
+  const tiny = await mkDeal({ buyers: buyers.map(b => ({ address: b.publicKey(), share: '0.00000001' })) });
+  record('B1', '20 buyers / 1 buyer / zero / negative / 8-decimal shares rejected',
+    [r, one, zero, neg, tiny].every(x => x.status === 400),
+    [r, one, zero, neg, tiny].map(x => x.status).join(','));
+  r = await mkDeal({ total: '29.9999999' });
+  const huge = await mkDeal({
+    buyers: [
+      { address: buyers[0].publicKey(), share: '922337203685.4775807' },
+      { address: buyers[1].publicKey(), share: '0.0000001' },
+    ],
+    total: '922337203685.4775807',
+  });
+  record('B2', 'sum off by one stroop rejected, BigInt path',
+    r.status === 400 && huge.status === 400, `${r.status}, ${huge.status}`);
+  const dupBuyer = await mkDeal({ buyers: [
+    { address: buyers[0].publicKey(), share: '5' }, { address: buyers[0].publicKey(), share: '5' }] });
+  const merchBuyer = await mkDeal({ buyers: [
+    { address: merchant.publicKey(), share: '5' }, { address: buyers[0].publicKey(), share: '5' }] });
+  const badAddr = await mkDeal({ buyers: [
+    { address: buyers[0].publicKey().slice(0, -1) + (buyers[0].publicKey().endsWith('A') ? 'B' : 'A'), share: '5' },
+    { address: buyers[0].publicKey(), share: '5' }] });
+  const muxed = new sdk.MuxedAccount(
+    new sdk.Account(buyers[0].publicKey(), '0'), '42').accountId();
+  const muxedRes = await mkDeal({ buyers: [
+    { address: muxed, share: '5' }, { address: buyers[1].publicKey(), share: '5' }] });
+  const contractAddr = sdk.StrKey.encodeContract(Buffer.alloc(32, 3));
+  const contractRes = await mkDeal({ buyers: [
+    { address: contractAddr, share: '5' }, { address: buyers[1].publicKey(), share: '5' }] });
+  const fakeUsdc = await mkDeal({ asset: { code: 'USDC', issuer: outsider.publicKey() } });
+  record('B3', 'duplicate / merchant-as-buyer / bad checksum / muxed / contract / fake USDC issuer rejected',
+    [dupBuyer, merchBuyer, badAddr, muxedRes, contractRes, fakeUsdc].every(x => x.status === 400),
+    [dupBuyer, merchBuyer, badAddr, muxedRes, contractRes, fakeUsdc].map(x => x.status).join(',') +
+    ' fakeUSDC: ' + fakeUsdc.data.error);
+
+  // Finish deal 1, then C5 double-submit checks.
+  const merchantBefore = await xlm(merchant.publicKey());
+  await api(`/api/deals/${t1}/sign`, { signedXdr: signXdr(deal1.data.unsignedXdr, buyers[1]) });
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: signXdr(deal1.data.unsignedXdr, buyers[2]) });
+  const settledHash = r.data.resultHash;
+  let secondSubmit = 'not attempted';
+  try {
+    await server.submitTransaction(TransactionBuilder.fromXDR(r.data.envelopeXdr, PASSPHRASE));
+    secondSubmit = 'horizon returned the already-applied result';
+  } catch (e) {
+    secondSubmit = e.response?.data?.extras?.result_codes?.transaction || e.message;
+  }
+  let feeBump = 'not attempted';
+  try {
+    const inner = TransactionBuilder.fromXDR(r.data.envelopeXdr, PASSPHRASE);
+    const bump = TransactionBuilder.buildFeeBumpTransaction(
+      outsider, '10000', inner, PASSPHRASE);
+    bump.sign(outsider);
+    await server.submitTransaction(bump);
+    feeBump = 'horizon returned the already-applied result';
+  } catch (e) {
+    feeBump = e.response?.data?.extras?.result_codes?.transaction || e.message;
+  }
+  const merchantAfter = await xlm(merchant.publicKey());
+  record('C5', 'settled envelope resubmitted + fee-bumped copy apply zero extra times',
+    r.data.status === 'settled' && merchantAfter - merchantBefore === 30,
+    `hash ${settledHash}, resubmit ${secondSubmit}, fee-bump ${feeBump}, merchant +${merchantAfter - merchantBefore}`);
+  r = await api(`/api/deals/${t1}/sign`, { signedXdr: sig1 });
+  record('D2a', 'signature POST to settled deal rejected', r.status === 410, `status ${r.status}`);
+
+  // C1: sign, then spend below the share. Pre-flight must stop the submit.
+  const c1 = await mkDeal({ buyers: [
+    { address: buyers[0].publicKey(), share: '9980' },
+    { address: buyers[1].publicKey(), share: '10' },
+    { address: buyers[2].publicKey(), share: '10' }] });
+  const tc1 = tokenOf(c1);
+  await api(`/api/deals/${tc1}/sign`, { signedXdr: signXdr(c1.data.unsignedXdr, buyers[0]) });
+  await api(`/api/deals/${tc1}/sign`, { signedXdr: signXdr(c1.data.unsignedXdr, buyers[1]) });
+  const drainAcct = await server.loadAccount(buyers[0].publicKey());
+  const drain = new TransactionBuilder(drainAcct, { fee: '1000', networkPassphrase: PASSPHRASE })
+    .addOperation(sdk.Operation.payment({
+      destination: outsider.publicKey(), asset: sdk.Asset.native(), amount: '100' }))
+    .setTimeout(120).build();
+  drain.sign(buyers[0]);
+  await server.submitTransaction(drain);
+  const mBeforeC1 = await xlm(merchant.publicKey());
+  r = await api(`/api/deals/${tc1}/sign`, { signedXdr: signXdr(c1.data.unsignedXdr, buyers[2]) });
+  record('C1', 'sign-then-spend caught by pre-flight, no submit',
+    r.data.status === 'blocked' && await xlm(merchant.publicKey()) === mBeforeC1,
+    `${r.data.status}: ${r.data.statusReason}`);
+  // C2: skip pre-flight, submit raw. Network refuses the whole thing.
+  const c2coord = Keypair.random();
+  const c2acct = await fundTestnetAccount(c2coord.publicKey());
+  const mBeforeC2 = await xlm(merchant.publicKey());
+  const bBeforeC2 = await Promise.all(buyers.map(b => xlm(b.publicKey())));
+  const rawTx = buildDealTx({
+    coordinatorAccount: c2acct, merchant: merchant.publicKey(),
+    buyers: [
+      { address: buyers[0].publicKey(), shareStroops: 100000000n },
+      { address: buyers[1].publicKey(), shareStroops: 100000000n },
+      { address: buyers[2].publicKey(), shareStroops: 9999990000000n }],
+    asset: sdk.Asset.native(), expirySeconds: 180,
+  });
+  rawTx.sign(c2coord);
+  buyers.forEach(b => rawTx.sign(b));
+  let c2codes = null;
+  try { await server.submitTransaction(rawTx); }
+  catch (e) { c2codes = e.response?.data?.extras?.result_codes; }
+  const bAfterC2 = await Promise.all(buyers.map(b => xlm(b.publicKey())));
+  record('C2', 'atomic fail backstop: raw underfunded submit moves no buyer/merchant balance',
+    Boolean(c2codes) && await xlm(merchant.publicKey()) === mBeforeC2 &&
+      bBeforeC2.every((b, i) => b === bAfterC2[i]),
+    JSON.stringify(c2codes));
+
+  // C3: USDC deal, nobody has the trustline. Blocked with a human reason.
+  const c3 = await mkDeal({ asset: { code: 'USDC', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5' } });
+  const tc3 = tokenOf(c3);
+  for (const b of buyers) await api(`/api/deals/${tc3}/sign`, { signedXdr: signXdr(c3.data.unsignedXdr, b) });
+  r = await api(`/api/deals/${tc3}`);
+  record('C3', 'missing merchant trustline blocks submit with reason',
+    r.data.status === 'blocked' && /trustline/.test(r.data.statusReason), r.data.statusReason);
+
+  // C4 + D2: short window, one buyer never signs.
+  const c4 = await mkDeal({ expirySeconds: 20 });
+  const tc4 = tokenOf(c4);
+  await api(`/api/deals/${tc4}/sign`, { signedXdr: signXdr(c4.data.unsignedXdr, buyers[1]) });
+  const coordBefore = (await loadAccountOrNull(coordinators[4].publicKey()))?.sequence;
+  console.log('waiting for the 20s window to close...');
+  await new Promise(res => setTimeout(res, 22000));
+  r = await api(`/api/deals/${tc4}`);
+  const late = await api(`/api/deals/${tc4}/sign`, { signedXdr: signXdr(c4.data.unsignedXdr, buyers[2]) });
+  const coordAfter = (await loadAccountOrNull(coordinators[4].publicKey()))?.sequence;
+  record('C4', 'never-completed deal expires, nobody charged, coordinator sequence untouched',
+    r.data.status === 'expired' && coordBefore === coordAfter,
+    `status ${r.data.status}, coordinator seq ${coordBefore} -> ${coordAfter}`);
+  record('D2b', 'signature POST to expired deal rejected', late.status === 410, `status ${late.status}`);
+
+  // D3 + C6: buyer token cannot cancel, admin can, signatures die.
+  const c6 = await mkDeal();
+  const tc6 = tokenOf(c6);
+  const buyerSig = signXdr(c6.data.unsignedXdr, buyers[1]);
+  await api(`/api/deals/${tc6}/sign`, { signedXdr: buyerSig });
+  r = await api(`/api/deals/${tc6}/cancel`, { adminToken: tc6 });
+  record('D3', 'buyer link cannot cancel, admin token required', r.status === 403, `status ${r.status}`);
+  r = await api(`/api/deals/${tc6}/cancel`, { adminToken: c6.data.adminToken });
+  const deadTx = TransactionBuilder.fromXDR(buyerSig, PASSPHRASE);
+  deadTx.sign(coordinators[5]);
+  deadTx.sign(buyers[2]);
+  let deadResult = 'unexpectedly applied';
+  try { await server.submitTransaction(deadTx); }
+  catch (e) { deadResult = e.response?.data?.extras?.result_codes?.transaction || e.message; }
+  record('C6', 'cancel kills collected signatures (sequence bump)',
+    r.data.status === 'cancelled' && deadResult === 'tx_bad_seq',
+    `status ${r.data.status}, late submit ${deadResult}`);
+
+  // E2: drain one deal's coordinator, another deal still settles.
+  const dealX = await mkDeal();
+  const mergeAcct = await server.loadAccount(coordinators[6].publicKey());
+  const merge = new TransactionBuilder(mergeAcct, { fee: '1000', networkPassphrase: PASSPHRASE })
+    .addOperation(sdk.Operation.accountMerge({ destination: outsider.publicKey() }))
+    .setTimeout(120).build();
+  merge.sign(coordinators[6]);
+  await server.submitTransaction(merge);
+  for (const b of buyers) {
+    r = await api(`/api/deals/${t2}/sign`, { signedXdr: signXdr(deal2.data.unsignedXdr, b) });
+  }
+  record('E2', 'draining one coordinator leaves other deals untouched',
+    r.data.status === 'settled', `deal2 ${r.data.status} ${r.data.resultHash}`);
+
+  // D1: token guessing.
+  const statuses = [];
+  for (let i = 0; i < 100; i++) {
+    const res = await api(`/api/deals/guess-${i}-${Math.random()}`);
+    statuses.push(res.status);
+  }
+  record('D1', '100 bad tokens get uniform 404 then 429',
+    statuses.includes(404) && statuses.includes(429),
+    `404 x${statuses.filter(s => s === 404).length}, 429 x${statuses.filter(s => s === 429).length}`);
+
+  // D4: creation flood on a tight-limit instance.
+  const floodApp = createServer({ coordinatorPool: [], createPerHour: 3, dataFile: null });
+  await new Promise(res => floodApp.listen(0, res));
+  const floodBase = `http://127.0.0.1:${floodApp.address().port}`;
+  const floodStatuses = [];
+  for (let i = 0; i < 6; i++) {
+    const res = await fetch(floodBase + '/api/deals', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchant: 'bad', buyers: [] }),
+    });
+    floodStatuses.push(res.status);
+  }
+  floodApp.close();
+  record('D4', 'deal creation flood hits 429 cap',
+    floodStatuses.includes(429), floodStatuses.join(','));
+
+  // D5: headers.
+  const page = await fetch(base + '/deal?t=' + t1);
+  record('D5', 'no-referrer, CSP and frame denial on deal page',
+    page.headers.get('referrer-policy') === 'no-referrer' &&
+      (page.headers.get('content-security-policy') || '').includes("frame-ancestors 'none'") &&
+      page.headers.get('x-frame-options') === 'DENY',
+    `referrer ${page.headers.get('referrer-policy')}, x-frame ${page.headers.get('x-frame-options')}`);
+
+  // E1: no secret keys in the repo files we ship.
+  const skip = new Set(['node_modules', '.git', 'data']);
+  let secretHits = [];
+  (function walk(dir) {
+    for (const name of fs.readdirSync(dir)) {
+      if (skip.has(name)) continue;
+      const p = path.join(dir, name);
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else if (/\.(js|json|md|html)$/.test(name) && name !== 'demo-result.json' && name !== 'test-results.json') {
+        if (/S[A-Z2-7]{55}/.test(fs.readFileSync(p, 'utf8'))) secretHits.push(p);
+      }
+    }
+  })(path.join(__dirname, '..'));
+  record('E1', 'no secret keys in shipped files', secretHits.length === 0,
+    secretHits.length ? secretHits.join(',') : 'clean scan');
+  // E3: Horizon drops the first two submit attempts (no verdict), the
+  // same envelope is retried and lands exactly once.
+  const e3 = await mkDeal();
+  const te3 = tokenOf(e3);
+  await api(`/api/deals/${te3}/sign`, { signedXdr: signXdr(e3.data.unsignedXdr, buyers[0]) });
+  await api(`/api/deals/${te3}/sign`, { signedXdr: signXdr(e3.data.unsignedXdr, buyers[1]) });
+  const realSubmit = server.submitTransaction.bind(server);
+  let attempts = 0;
+  server.submitTransaction = async tx => {
+    attempts++;
+    if (attempts <= 2) throw new Error('simulated horizon timeout');
+    return realSubmit(tx);
+  };
+  const mBeforeE3 = await xlm(merchant.publicKey());
+  try {
+    r = await api(`/api/deals/${te3}/sign`, { signedXdr: signXdr(e3.data.unsignedXdr, buyers[2]) });
+  } finally { server.submitTransaction = realSubmit; }
+  record('E3', 'Horizon timeouts retry the same envelope, settles once',
+    r.data.status === 'settled' && attempts === 3 &&
+      await xlm(merchant.publicKey()) - mBeforeE3 === 30,
+    `attempts ${attempts}, status ${r.data.status}, hash ${r.data.resultHash}`);
+
+  // F1: final states are final. Submit or cancel after the end changes
+  // nothing and answers with the state that already happened.
+  const submitSettled = await api(`/api/deals/${t1}/submit`, {});
+  const cancelSettled = await api(`/api/deals/${t1}/cancel`, { adminToken: deal1.data.adminToken });
+  const submitCancelled = await api(`/api/deals/${tc6}/submit`, {});
+  const signCancelled = await api(`/api/deals/${tc6}/sign`, { signedXdr: buyerSig });
+  record('F1', 'submit/cancel/sign after a final state never overwrite it',
+    submitSettled.data.status === 'settled' &&
+      submitSettled.data.resultHash === settledHash &&
+      cancelSettled.status === 409 &&
+      submitCancelled.data.status === 'cancelled' &&
+      signCancelled.status === 410,
+    `settled stays ${submitSettled.data.status}, cancel ${cancelSettled.status}, ` +
+    `cancelled stays ${submitCancelled.data.status}, sign ${signCancelled.status}`);
+
+  // F2: asset allowlist. Only XLM and Circle testnet USDC exist here.
+  const usdt = await mkDeal({ asset: { code: 'USDT', issuer: outsider.publicKey() } });
+  const lowerUsdc = await mkDeal({ asset: { code: 'usdc', issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5' } });
+  const xlmIssuer = await mkDeal({ asset: { code: 'XLM', issuer: outsider.publicKey() } });
+  const randomAsset = await mkDeal({ asset: { code: 'MOON', issuer: outsider.publicKey() } });
+  record('F2', 'fake USDT / lowercase usdc / XLM with issuer / random asset rejected',
+    [usdt, lowerUsdc, xlmIssuer, randomAsset].every(x => x.status === 400),
+    [usdt, lowerUsdc, xlmIssuer, randomAsset].map(x => x.status).join(','));
+
+  // F3: type junk is a clean 400 everywhere, never a 500.
+  const nullBody = await api('/api/deals', null);
+  const nullBuyers = await api('/api/deals', {
+    merchant: merchant.publicKey(), buyers: [null, null], asset: { code: 'XLM' },
+  });
+  const numberToken = await api(`/api/deals/${t1}/cancel`, { adminToken: 12345 });
+  const overflow = await mkDeal({ buyers: [
+    { address: buyers[0].publicKey(), share: '99999999999999999999' },
+    { address: buyers[1].publicKey(), share: '1' }] });
+  const badEncoding = await fetch(base + '/api/deals/%E0%A4%A');
+  const nullSign = await api(`/api/deals/${t2}/sign`, null);
+  const longWindow = await mkDeal({ expirySeconds: 90000 });
+  record('F3', 'null body / null buyers / number token / overflow / bad encoding / >24h all 400',
+    [nullBody, nullBuyers, numberToken, overflow, nullSign, longWindow]
+      .every(x => x.status === 400) && badEncoding.status === 400,
+    [nullBody, nullBuyers, numberToken, overflow, nullSign, longWindow]
+      .map(x => x.status).join(',') + `, encoding ${badEncoding.status}`);
+
+  // F4: preflight, submit and cancel are rate limited too.
+  const rlCoord = Keypair.random();
+  await fundTestnetAccount(rlCoord.publicKey());
+  const rlApp = createServer({
+    coordinatorPool: [rlCoord.secret()], dataFile: null,
+    preflightPerMinute: 2, submitPerMinute: 2, cancelPerMinute: 2,
+  });
+  await new Promise(res => rlApp.listen(0, res));
+  const rlBase = `http://127.0.0.1:${rlApp.address().port}`;
+  const rlApi = async (pathname, body) => {
+    const res = await fetch(rlBase + pathname, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  const rlDeal = await rlApi('/api/deals', {
+    merchant: merchant.publicKey(),
+    buyers: buyers.map(b => ({ address: b.publicKey(), share: '1' })),
+    asset: { code: 'XLM' }, expirySeconds: 900,
+  });
+  const rlToken = rlDeal.data.dealPath.split('t=')[1];
+  const rlStatuses = { preflight: [], submit: [], cancel: [] };
+  for (let i = 0; i < 4; i++) {
+    rlStatuses.preflight.push((await rlApi(`/api/deals/${rlToken}/preflight`)).status);
+    rlStatuses.submit.push((await rlApi(`/api/deals/${rlToken}/submit`)).status);
+    rlStatuses.cancel.push((await rlApi(`/api/deals/${rlToken}/cancel`, { adminToken: 'wrong' })).status);
+  }
+  rlApp.close();
+  record('F4', 'preflight / submit / cancel hit 429 caps',
+    Object.values(rlStatuses).every(list => list.includes(429)),
+    JSON.stringify(rlStatuses));
+
+  // F5: deals survive a restart. Create, one signature, kill the server,
+  // start a new one on the same data file, finish the deal there.
+  const os = require('os');
+  const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'snapsplit-')), 'deals.json');
+  const persistCoord = Keypair.random();
+  await fundTestnetAccount(persistCoord.publicKey());
+  let persistApp = createServer({
+    coordinatorPool: [persistCoord.secret()], dataFile,
+  });
+  await new Promise(res => persistApp.listen(0, res));
+  let persistBase = `http://127.0.0.1:${persistApp.address().port}`;
+  const persistApi = async (pathname, body) => {
+    const res = await fetch(persistBase + pathname, {
+      method: body !== undefined ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  const persistDeal = await persistApi('/api/deals', {
+    title: 'Restart proof',
+    merchant: merchant.publicKey(),
+    buyers: buyers.map(b => ({ address: b.publicKey(), share: '2' })),
+    asset: { code: 'XLM' }, expirySeconds: 900,
+  });
+  const persistToken = persistDeal.data.dealPath.split('t=')[1];
+  await persistApi(`/api/deals/${persistToken}/sign`,
+    { signedXdr: signXdr(persistDeal.data.unsignedXdr, buyers[0]) });
+  await new Promise(res => persistApp.close(res));
+  persistApp = createServer({ coordinatorPool: [], dataFile });
+  await new Promise(res => persistApp.listen(0, res));
+  persistBase = `http://127.0.0.1:${persistApp.address().port}`;
+  const afterRestart = await persistApi(`/api/deals/${persistToken}`);
+  await persistApi(`/api/deals/${persistToken}/sign`,
+    { signedXdr: signXdr(persistDeal.data.unsignedXdr, buyers[1]) });
+  r = await persistApi(`/api/deals/${persistToken}/sign`,
+    { signedXdr: signXdr(persistDeal.data.unsignedXdr, buyers[2]) });
+  const savedRows = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+  record('F5', 'open deal survives restart with title and signatures, then settles',
+    afterRestart.data.title === 'Restart proof' &&
+      afterRestart.data.signedCount === 1 &&
+      r.data.status === 'settled' &&
+      savedRows.every(row => !row.coordinatorSecret),
+    `after restart signed ${afterRestart.data.signedCount}, final ${r.data.status} ${r.data.resultHash}`);
+  persistApp.close();
+
+  // F6: multisig buyer is named in pre-flight before anyone signs.
+  const multiAcct = await server.loadAccount(outsider.publicKey());
+  const raise = new TransactionBuilder(multiAcct, { fee: '1000', networkPassphrase: PASSPHRASE })
+    .addOperation(sdk.Operation.setOptions({ medThreshold: 2 }))
+    .setTimeout(120).build();
+  raise.sign(outsider);
+  await server.submitTransaction(raise);
+  const multiDeal = await mkDeal({ buyers: [
+    { address: outsider.publicKey(), share: '5' },
+    { address: buyers[0].publicKey(), share: '5' }] });
+  const multiProblems = (multiDeal.data.checks?.problems || []).join(' ');
+  const restoreAcct = await server.loadAccount(outsider.publicKey());
+  const restore = new TransactionBuilder(restoreAcct, { fee: '1000', networkPassphrase: PASSPHRASE })
+    .addOperation(sdk.Operation.setOptions({ medThreshold: 0 }))
+    .setTimeout(120).build();
+  restore.sign(outsider);
+  await server.submitTransaction(restore).catch(() => null);
+  record('F6', 'multisig threshold above master weight flagged in pre-flight',
+    /more than one signature/.test(multiProblems), multiProblems);
+
+  // F7: path payment deal. Buyers pay XLM, merchant receives exact USDC.
+  const usdcIssuer = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+  const merchantAcct2 = await server.loadAccount(merchant.publicKey());
+  const trust = new TransactionBuilder(merchantAcct2, { fee: '1000', networkPassphrase: PASSPHRASE })
+    .addOperation(sdk.Operation.changeTrust({
+      asset: new sdk.Asset('USDC', usdcIssuer) }))
+    .setTimeout(120).build();
+  trust.sign(merchant);
+  await server.submitTransaction(trust);
+  const merchantUsdc = async () => {
+    const a = await loadAccountOrNull(merchant.publicKey());
+    const line = balanceEntry(a, 'USDC', usdcIssuer);
+    return line ? Number(line.balance) : 0;
+  };
+  const usdcBefore = await merchantUsdc();
+  const pathDeal = await mkDeal({
+    buyers: [
+      { address: buyers[0].publicKey(), share: '2' },
+      { address: buyers[1].publicKey(), share: '3' }],
+    asset: { code: 'USDC', issuer: usdcIssuer },
+    payAsset: { code: 'XLM' },
+  });
+  const pathToken = tokenOf(pathDeal);
+  await api(`/api/deals/${pathToken}/sign`, { signedXdr: signXdr(pathDeal.data.unsignedXdr, buyers[0]) });
+  r = await api(`/api/deals/${pathToken}/sign`, { signedXdr: signXdr(pathDeal.data.unsignedXdr, buyers[1]) });
+  record('F7', 'path deal settles: buyers pay XLM, merchant gets exact 5 USDC',
+    r.data.status === 'settled' && await merchantUsdc() - usdcBefore === 5,
+    `${r.data.status} ${r.data.resultHash}, merchant USDC +${await merchantUsdc() - usdcBefore}`);
+
+  fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
+    JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
+  const failed = results.filter(x => x.result === 'FAIL');
+  console.log(`\n${results.filter(x => x.result === 'PASS').length} pass, ` +
+    `${failed.length} fail, ${results.filter(x => x.result === 'NOT RUN').length} not run`);
+  app.close();
+  process.exit(failed.length ? 1 : 0);
+}
+
+main().catch(e => { console.error('gate tests crashed:', e); process.exit(1); });

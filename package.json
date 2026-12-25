@@ -1,0 +1,17 @@
+{
+  "name": "snapsplit",
+  "version": "0.1.0",
+  "description": "Group checkout where nobody pays unless everybody pays. Stellar testnet.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "demo": "node demo.js",
+    "start": "node server.js",
+    "test": "node test/gate.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

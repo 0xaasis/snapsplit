@@ -1,0 +1,215 @@
+{
+  "runAt": "2026-12-24T18:15:04.037Z",
+  "results": [
+    {
+      "id": "A1",
+      "name": "lowered own amount rejected",
+      "result": "PASS",
+      "evidence": "status 400: that transaction does not match this deal (amount, destination or terms changed). Nothing was merged."
+    },
+    {
+      "id": "A2",
+      "name": "destination swap rejected",
+      "result": "PASS",
+      "evidence": "status 400"
+    },
+    {
+      "id": "A3",
+      "name": "extra payment op rejected",
+      "result": "PASS",
+      "evidence": "status 400"
+    },
+    {
+      "id": "A4",
+      "name": "extra foreign signature rejected, nothing merged",
+      "result": "PASS",
+      "evidence": "status 400, signed 0"
+    },
+    {
+      "id": "A5",
+      "name": "duplicate signature POST is idempotent",
+      "result": "PASS",
+      "evidence": "signedCount 1"
+    },
+    {
+      "id": "A6",
+      "name": "wrong wallet signature rejected",
+      "result": "PASS",
+      "evidence": "status 400: no valid signature from a buyer in this deal"
+    },
+    {
+      "id": "A7",
+      "name": "matching hint, garbage signature bytes rejected",
+      "result": "PASS",
+      "evidence": "status 400"
+    },
+    {
+      "id": "A8",
+      "name": "mainnet-passphrase signature rejected with network message",
+      "result": "PASS",
+      "evidence": "that signature was made for the main network. Switch the wallet to Test Network and sign again."
+    },
+    {
+      "id": "A9",
+      "name": "signature replayed into another deal rejected",
+      "result": "PASS",
+      "evidence": "status 400"
+    },
+    {
+      "id": "A11",
+      "name": "1MB junk and malformed XDR rejected, server alive",
+      "result": "PASS",
+      "evidence": "big 413, junk 400, health 200"
+    },
+    {
+      "id": "B1",
+      "name": "20 buyers / 1 buyer / zero / negative / 8-decimal shares rejected",
+      "result": "PASS",
+      "evidence": "400,400,400,400,400"
+    },
+    {
+      "id": "B2",
+      "name": "sum off by one stroop rejected, BigInt path",
+      "result": "PASS",
+      "evidence": "400, 400"
+    },
+    {
+      "id": "B3",
+      "name": "duplicate / merchant-as-buyer / bad checksum / muxed / contract / fake USDC issuer rejected",
+      "result": "PASS",
+      "evidence": "400,400,400,400,400,400 fakeUSDC: that USDC issuer is not Circle testnet USDC, refusing a lookalike asset"
+    },
+    {
+      "id": "C5",
+      "name": "settled envelope resubmitted + fee-bumped copy apply zero extra times",
+      "result": "PASS",
+      "evidence": "hash 2425a6ed3d71a7ba01b7e1294bfaf26c9aed397038e44082acfe2962fcdfab2e, resubmit horizon returned the already-applied result, fee-bump tx_fee_bump_inner_failed, merchant +30"
+    },
+    {
+      "id": "D2a",
+      "name": "signature POST to settled deal rejected",
+      "result": "PASS",
+      "evidence": "status 410"
+    },
+    {
+      "id": "C1",
+      "name": "sign-then-spend caught by pre-flight, no submit",
+      "result": "PASS",
+      "evidence": "blocked: Buyer 1 (GAECYV...NXTD) does not have enough XLM yet. They need 9980 XLM available on top of the small account reserve. Top up that wallet, then check again."
+    },
+    {
+      "id": "C2",
+      "name": "atomic fail backstop: raw underfunded submit moves no buyer/merchant balance",
+      "result": "PASS",
+      "evidence": "{\"transaction\":\"tx_failed\",\"operations\":[\"op_success\",\"op_success\",\"op_underfunded\"]}"
+    },
+    {
+      "id": "C3",
+      "name": "missing merchant trustline blocks submit with reason",
+      "result": "PASS",
+      "evidence": "The merchant has no USDC trustline for this issuer yet. The merchant needs to add that trustline in their wallet, then check again. Buyer 1 (GAECYV...NXTD) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 2 (GDD7S7...ONLZ) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 3 (GASILI...DU77) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again."
+    },
+    {
+      "id": "C4",
+      "name": "never-completed deal expires, nobody charged, coordinator sequence untouched",
+      "result": "PASS",
+      "evidence": "status expired, coordinator seq 27584285724639232 -> 27584285724639232"
+    },
+    {
+      "id": "D2b",
+      "name": "signature POST to expired deal rejected",
+      "result": "PASS",
+      "evidence": "status 410"
+    },
+    {
+      "id": "D3",
+      "name": "buyer link cannot cancel, admin token required",
+      "result": "PASS",
+      "evidence": "status 403"
+    },
+    {
+      "id": "C6",
+      "name": "cancel kills collected signatures (sequence bump)",
+      "result": "PASS",
+      "evidence": "status cancelled, late submit tx_bad_seq"
+    },
+    {
+      "id": "E2",
+      "name": "draining one coordinator leaves other deals untouched",
+      "result": "PASS",
+      "evidence": "deal2 settled df0f53b10608bcf165706fa3745671a45436f98b2dc7226a05d9bd37c1154659"
+    },
+    {
+      "id": "D1",
+      "name": "100 bad tokens get uniform 404 then 429",
+      "result": "PASS",
+      "evidence": "404 x20, 429 x80"
+    },
+    {
+      "id": "D4",
+      "name": "deal creation flood hits 429 cap",
+      "result": "PASS",
+      "evidence": "400,400,400,429,429,429"
+    },
+    {
+      "id": "D5",
+      "name": "no-referrer, CSP and frame denial on deal page",
+      "result": "PASS",
+      "evidence": "referrer no-referrer, x-frame DENY"
+    },
+    {
+      "id": "E1",
+      "name": "no secret keys in shipped files",
+      "result": "PASS",
+      "evidence": "clean scan"
+    },
+    {
+      "id": "E3",
+      "name": "Horizon timeouts retry the same envelope, settles once",
+      "result": "PASS",
+      "evidence": "attempts 3, status settled, hash fa471d8aa4e77e3efcefa1abe796dfdd576faadfecfccfef9271966570ba828f"
+    },
+    {
+      "id": "F1",
+      "name": "submit/cancel/sign after a final state never overwrite it",
+      "result": "PASS",
+      "evidence": "settled stays settled, cancel 409, cancelled stays cancelled, sign 410"
+    },
+    {
+      "id": "F2",
+      "name": "fake USDT / lowercase usdc / XLM with issuer / random asset rejected",
+      "result": "PASS",
+      "evidence": "400,400,400,400"
+    },
+    {
+      "id": "F3",
+      "name": "null body / null buyers / number token / overflow / bad encoding / >24h all 400",
+      "result": "PASS",
+      "evidence": "400,400,400,400,400,400, encoding 400"
+    },
+    {
+      "id": "F4",
+      "name": "preflight / submit / cancel hit 429 caps",
+      "result": "PASS",
+      "evidence": "{\"preflight\":[200,200,429,429],\"submit\":[409,409,429,429],\"cancel\":[403,403,429,429]}"
+    },
+    {
+      "id": "F5",
+      "name": "open deal survives restart with title and signatures, then settles",
+      "result": "PASS",
+      "evidence": "after restart signed 1, final settled a752c90ca770e5f3fe00541acde78652ebfd5a785d6c6e1680f78ae60b490ba2"
+    },
+    {
+      "id": "F6",
+      "name": "multisig threshold above master weight flagged in pre-flight",
+      "result": "PASS",
+      "evidence": "Buyer 1 (GA6E3P...F5MW) wallet needs more than one signature to pay (multisig threshold 2, this key has weight 1). SnapSplit v1 works with single-signer wallets, so this buyer cannot join as set up."
+    },
+    {
+      "id": "F7",
+      "name": "path deal settles: buyers pay XLM, merchant gets exact 5 USDC",
+      "result": "PASS",
+      "evidence": "settled c22ece450d3dd876223d514cc6efd6ebdb8b90869c92d74391361f809e489726, merchant USDC +5"
+    }
+  ]
+}
