@@ -1835,16 +1835,19 @@ async function sorobanSignMine(btn) {
       throw new Error('this Varial version cannot sign auth entries. ' +
         'Use the classic signing above, or paste a signed entry below.');
     }
-    const entryXdr = sorobanPrep.entries[walletAddress];
-    if (!entryXdr) throw new Error('no Soroban entry for this wallet in this deal');
-    const result = await sdk.signAuthEntry(entryXdr, {
+    // Wallets sign the authorization preimage, not the entry itself,
+    // and return a signature. The server rebuilds the signed entry
+    // from that signature and checks it before submit.
+    const preimage = sorobanPrep.preimages && sorobanPrep.preimages[walletAddress];
+    if (!preimage) throw new Error('no Soroban entry for this wallet in this deal');
+    const result = await sdk.signAuthEntry(preimage, {
       networkPassphrase: TESTNET, address: walletAddress,
     });
     const signErr = walletError(result, 'signing was refused');
     if (signErr) throw signErr;
-    const signed = result.signedAuthEntry || result.signedEntry;
-    if (!signed) throw new Error('Varial returned no signed auth entry');
-    sorobanSigned[walletAddress] = signed;
+    const signature = result.signedAuthEntry || result.signedEntry;
+    if (!signature) throw new Error('Varial returned no signature');
+    sorobanSigned[walletAddress] = { address: walletAddress, signature };
     render();
   } catch (e) {
     btn.disabled = false;

@@ -130,6 +130,7 @@ are also 26 Dec, listed with the hashes.
 | SEP-7 callback deal | 26 Dec 2026 | Signed XDR posted to callback, settled | [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635) |
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
 | Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
+| Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
 
 Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
@@ -417,8 +418,7 @@ escalation on tx_insufficient_fee with the inner deal unchanged.
 - A real mobile wallet scan test for the SEP-7 flow, merchant
   webhooks, trustline setup help inside the deal page.
 - The merchant fee described above.
-- Testing Soroban auth-entry signing with a real wallet, and phone
-  signing through WalletConnect once we have our own WalletConnect
+- Phone signing through WalletConnect once we have our own WalletConnect
   project ID. The kit WalletConnect module cannot sign auth entries,
   so phone signing stays on the classic SEP-7 route for now. The
   core stays classic atomic transactions.
@@ -492,15 +492,18 @@ stellar CLI 30.1.0. Wasm sha256:
 
 ### Known limits
 
-- Wallet signing is not tested. The deal page wires Soroban mode
-  next to the classic flow: prepare through `POST /api/soroban/prepare`,
-  each buyer signs their entry with Varial `signAuthEntry` or pastes a
-  signed entry, submit through `POST /api/soroban/submit`. That wired
-  path settled on testnet on 27 Dec 2026, merchant 10000 to 10015 XLM:
+- Wallet signing is tested with the real Varial extension (5.54.0),
+  27 Dec 2026. Buyer 1 connected and confirmed the auth-entry popup
+  (`docs/varial-soroban-popup.png`), buyer 2 signed with a local key,
+  and the one contract call settled, merchant 10000 to 10010 XLM:
+  [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b)
+  That test caught a real bug first: wallets sign the authorization
+  preimage, not the entry, and handing Varial the entry XDR failed in
+  the popup. The page now sends the preimage and the server rebuilds
+  the signed entry from the returned signature. The earlier wired
+  proof, merchant 10000 to 10015, signed with local throwaway keys:
   [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef)
-  (`docs/soroban-mode-proof.mjs` reruns it). The proof signed entries
-  with local throwaway keys through the same API. A real wallet
-  auth-entry popup has not been run yet, and is not claimed.
+  (`docs/soroban-mode-proof.mjs` reruns it).
 - Phone signing for Soroban mode is not wired. The Stellar Wallets
   Kit WalletConnect module does not support `signAuthEntry`, and it
   needs our own WalletConnect project ID. Phone buyers sign the
