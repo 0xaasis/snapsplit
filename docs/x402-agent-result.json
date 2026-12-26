@@ -1,0 +1,45 @@
+{
+  "runAt": "2026-12-26T21:20:31.751Z",
+  "base": "https://snapsplit.pages.dev",
+  "network": "stellar:testnet",
+  "dealId": "b9c308d1a4d6d938757a1b78068c1fc3",
+  "merchant": "GCXRSUWNI6EUMGSFISWHDXPJILVAQGEA66AP3XXIG6TWFHPOQSE5JPIB",
+  "buyers": [
+    {
+      "address": "GBGEON3Q3RTIM7WQNXXTHPJPNHSJ5YI3WH32MDAE7WAXEUYX7OHM4WXX",
+      "share": "2"
+    },
+    {
+      "address": "GBZNTUP53TLDZLQAT6KJRK7ZUNZWVPWUI3OR7FLYBR57APYPYTFSOTXM",
+      "share": "3"
+    }
+  ],
+  "createStatus": 402,
+  "accepts": [
+    {
+      "scheme": "exact",
+      "network": "stellar:testnet",
+      "amount": "20000000",
+      "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "payTo": "GCXRSUWNI6EUMGSFISWHDXPJILVAQGEA66AP3XXIG6TWFHPOQSE5JPIB",
+      "buyer": "GBGEON3Q3RTIM7WQNXXTHPJPNHSJ5YI3WH32MDAE7WAXEUYX7OHM4WXX"
+    },
+    {
+      "scheme": "exact",
+      "network": "stellar:testnet",
+      "amount": "30000000",
+      "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "payTo": "GCXRSUWNI6EUMGSFISWHDXPJILVAQGEA66AP3XXIG6TWFHPOQSE5JPIB",
+      "buyer": "GBZNTUP53TLDZLQAT6KJRK7ZUNZWVPWUI3OR7FLYBR57APYPYTFSOTXM"
+    }
+  ],
+  "firstApprovalStatus": 402,
+  "remainingAfterFirst": [
+    "GBZNTUP53TLDZLQAT6KJRK7ZUNZWVPWUI3OR7FLYBR57APYPYTFSOTXM"
+  ],
+  "settleStatus": 200,
+  "transaction": "0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30",
+  "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30",
+  "merchantBefore": "10000.0000000",
+  "merchantAfter": "10005.0000000"
+}

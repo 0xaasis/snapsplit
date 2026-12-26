@@ -1,0 +1,80 @@
+{
+  "runAt": "2026-12-26T21:12:29.780Z",
+  "network": "stellar-testnet",
+  "claim": "Buyer pays exactly their share, network fee 0 for buyers. Coordinator (relayer) pays the whole fee. Classic is the default; the fee-bump wrap alone does not make buyers fee-free, the coordinator as transaction source does. On a failed submit the coordinator fee is still charged.",
+  "classic": {
+    "hash": "bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3",
+    "explorerUrl": "https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3",
+    "feeChargedStroops": "300",
+    "feeChargedXlm": "0.00003",
+    "feeAccount": "GAPHX5HFOHKZAQHRQOMRTTHRBNOT7SL57K5FV4ZIUV3HXWBGXRQT4XR5",
+    "coordinator": {
+      "address": "GAPHX5HFOHKZAQHRQOMRTTHRBNOT7SL57K5FV4ZIUV3HXWBGXRQT4XR5",
+      "beforeXlm": "10000",
+      "afterXlm": "9999.99997",
+      "deltaXlm": "-0.00003"
+    },
+    "merchant": {
+      "address": "GB4KFG555R5U23L7GRR3DC4MLEMAC7O5LUPDFHU6AHMUSCCKLK7ML64B",
+      "beforeXlm": "10000",
+      "afterXlm": "10007",
+      "deltaXlm": "7"
+    },
+    "buyers": [
+      {
+        "address": "GAEH4ALWNVZWDL4FFH4BTJMJLKGS2UV3T5XH6VUZO23VGCNIE3WAOAOS",
+        "shareXlm": "3",
+        "beforeXlm": "10000",
+        "afterXlm": "9997",
+        "deltaXlm": "-3",
+        "feePaidXlm": "0"
+      },
+      {
+        "address": "GD4UZMKO4OJYMBB7QGKC2JSKAZVYOFJ3MNEA56O6BGQ2SKV2AL5AESOZ",
+        "shareXlm": "4",
+        "beforeXlm": "10000",
+        "afterXlm": "9996",
+        "deltaXlm": "-4",
+        "feePaidXlm": "0"
+      }
+    ]
+  },
+  "soroban": {
+    "hash": "f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae",
+    "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae",
+    "contractId": "CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC",
+    "feeChargedStroops": "77062",
+    "feeChargedXlm": "0.0077062",
+    "txSource": "GDOB4FCXNSUJCELERXSQENY2ZYY5OLIAFF7VJVXIALVQG3ZLWSUK763K",
+    "coordinator": {
+      "address": "GDOB4FCXNSUJCELERXSQENY2ZYY5OLIAFF7VJVXIALVQG3ZLWSUK763K",
+      "beforeXlm": "10000",
+      "afterXlm": "9999.9922938",
+      "deltaXlm": "-0.0077062"
+    },
+    "merchant": {
+      "address": "GBO2S3IL5GU5P6GBXZYYCSLCWYKZ4PDUPVHD726ZIYO2IG3HO7ZXALUT",
+      "beforeXlm": "10000",
+      "afterXlm": "10007",
+      "deltaXlm": "7"
+    },
+    "buyers": [
+      {
+        "address": "GAEBM7P2M24PSPRNSJFQHCNR77YCEXGBXTWU573UIADP7XNR6DFFWSMT",
+        "shareXlm": "3",
+        "beforeXlm": "10000",
+        "afterXlm": "9997",
+        "deltaXlm": "-3",
+        "feePaidXlm": "0"
+      },
+      {
+        "address": "GC7W62JTKTHKL3GLYLTTRGC2VJJ5N7SKU6MTPZFWFHXJKKOY3NVM3WWR",
+        "shareXlm": "4",
+        "beforeXlm": "10000",
+        "afterXlm": "9996",
+        "deltaXlm": "-4",
+        "feePaidXlm": "0"
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ const path = require('path');
 const { createServer } = require('../server');
 const {
   server, PASSPHRASE, Keypair, TransactionBuilder, fundTestnetAccount,
-  loadAccountOrNull, balanceEntry, buildDealTx,
+  loadAccountOrNull, balanceEntry, buildDealTx, toStroops,
 } = require('../lib/stellar');
 const sdk = require('@stellar/stellar-sdk');
 
@@ -14,6 +14,10 @@ const results = [];
 function record(id, name, pass, evidence) {
   results.push({ id, name, result: pass === null ? 'NOT RUN' : pass ? 'PASS' : 'FAIL', evidence });
   console.log(`${id} ${results[results.length - 1].result} ${name} - ${evidence}`);
+}
+async function xlmStroops(pub) {
+  const a = await loadAccountOrNull(pub);
+  return a ? toStroops(balanceEntry(a, 'XLM').balance) : 0n;
 }
 async function xlm(pub) {
   const a = await loadAccountOrNull(pub);
@@ -40,10 +44,10 @@ async function main() {
   });
   await new Promise(r => app.listen(0, r));
   const base = `http://127.0.0.1:${app.address().port}`;
-  async function api(pathname, body, rawBody) {
+  async function api(pathname, body, rawBody, extraHeaders) {
     const res = await fetch(base + pathname, {
       method: body !== undefined || rawBody ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(extraHeaders || {}) },
       body: rawBody || (body !== undefined ? JSON.stringify(body) : undefined),
     });
     const data = await res.json().catch(() => ({}));
@@ -679,6 +683,12 @@ async function main() {
   const g6After = await g6Api(`/api/deals/${tg6}`);
   const g6Locked = await g6Api(`/api/deals/${tg6}/join`, { address: buyers[1].publicKey() });
   await g6Api(`/api/deals/${tg6}/sign`, { signedXdr: signXdr(g6Locked.data.unsignedXdr, buyers[0]) });
+  const g7Before = {
+    coord: await xlmStroops(g6Coord.publicKey()),
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: [await xlmStroops(buyers[0].publicKey()),
+      await xlmStroops(buyers[1].publicKey())],
+  };
   r = await g6Api(`/api/deals/${tg6}/sign`, { signedXdr: signXdr(g6Locked.data.unsignedXdr, buyers[1]) });
   record('G6', 'filling open deal survives restart, then locks and settles',
     g6After.data.status === 'filling' && g6After.data.claimedCount === 1 &&
@@ -691,14 +701,32 @@ async function main() {
   // signed. Buyers pay their share and no network fee.
   const outer = TransactionBuilder.fromXDR(r.data.envelopeXdr, PASSPHRASE);
   const isBump = outer instanceof sdk.FeeBumpTransaction;
-  record('G7', 'sponsored fee: fee-bump wrap, coordinator is fee source, inner deal unchanged',
+  const g7Tx = await server.transactions().transaction(r.data.resultHash).call();
+  const g7Fee = BigInt(g7Tx.fee_charged);
+  const g7After = {
+    coord: await xlmStroops(g6Coord.publicKey()),
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: [await xlmStroops(buyers[0].publicKey()),
+      await xlmStroops(buyers[1].publicKey())],
+  };
+  // Exact stroops: each buyer drops by their 1 XLM share and not one
+  // stroop more. The coordinator drops by exactly fee_charged.
+  record('G7', 'relayer fee classic: buyers pay share only, coordinator pays fee, fee-bump inner unchanged',
     r.data.status === 'settled' && r.data.feeSponsored === true && isBump &&
+      r.data.buyerNetworkFee === '0' &&
+      r.data.networkFeePayer === g6Coord.publicKey() &&
       outer.feeSource === g6Coord.publicKey() &&
+      outer.innerTransaction.source === g6Coord.publicKey() &&
+      g7Tx.fee_account === g6Coord.publicKey() &&
+      g7After.buyers[0] - g7Before.buyers[0] === -10000000n &&
+      g7After.buyers[1] - g7Before.buyers[1] === -10000000n &&
+      g7After.merchant - g7Before.merchant === 20000000n &&
+      g7After.coord - g7Before.coord === -g7Fee &&
       outer.innerTransaction.operations.length === 2 &&
       Buffer.from(outer.innerTransaction.hash()).toString('hex')
         .startsWith(r.data.txHashShort) &&
       Buffer.from(outer.innerTransaction.hash()).toString('hex') !== r.data.resultHash,
-    `feeSource ${isBump ? outer.feeSource.slice(0, 6) : 'none'}, outer fee ${isBump ? outer.fee : '-'}, inner ops ${isBump ? outer.innerTransaction.operations.length : '-'}, hash ${r.data.resultHash}`);
+    `buyer deltas ${g7After.buyers[0] - g7Before.buyers[0]},${g7After.buyers[1] - g7Before.buyers[1]} stroops (share only), coordinator delta ${g7After.coord - g7Before.coord} = -fee_charged ${g7Fee}, hash ${r.data.resultHash}`);
 
 
   // H1: SEP-7 callback. A wallet signs the deal XDR and POSTs it back
@@ -873,8 +901,23 @@ async function main() {
     ticket: s4Prep.data.ticket, signedEntries: [s4Signed[0]] });
   const s4Wrong = await api('/api/soroban/submit', {
     ticket: s4Prep.data.ticket, signedEntries: [s4Signed[0], s4Signed[0]] });
+  const s4Before = {
+    coord: await xlmStroops(s4Prep.data.networkFeePayer),
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: [await xlmStroops(buyers[0].publicKey()),
+      await xlmStroops(buyers[1].publicKey())],
+  };
   const s4 = await api('/api/soroban/submit', {
     ticket: s4Prep.data.ticket, signedEntries: s4Signed });
+  const s4Tx = s4.data.hash
+    ? await server.transactions().transaction(s4.data.hash).call() : null;
+  const s4Fee = s4Tx ? BigInt(s4Tx.fee_charged) : 0n;
+  const s4After = {
+    coord: await xlmStroops(s4Prep.data.networkFeePayer),
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: [await xlmStroops(buyers[0].publicKey()),
+      await xlmStroops(buyers[1].publicKey())],
+  };
   // Smart wallet buyer: the proven C wallet prepares fine next to a
   // G buyer, submit refuses while its entry is missing, and a muxed
   // buyer is refused outright. Simulated passkey proof is in
@@ -896,15 +939,84 @@ async function main() {
     buyers: [{ address: muxed, share: '1' },
       { address: buyers[1].publicKey(), share: '1' }],
   });
-  record('S4', 'soroban mode: prepare, tamper and missing refused, one call settles, smart wallet buyer prepares, muxed refused',
+  record('S4', 'soroban mode: prepare, tamper and missing refused, one call settles, buyers pay share only and coordinator pays fee, smart wallet buyer prepares, muxed refused',
     s4Prep.status === 200 && s4Tamper.status === 400 &&
       s4Missing.status === 409 && s4Wrong.status === 409 &&
       s4.status === 200 && s4.data.status === 'SUCCESS' &&
+      s4Prep.data.buyerNetworkFee === '0' && s4.data.buyerNetworkFee === '0' &&
+      s4.data.networkFeePayer === s4Prep.data.networkFeePayer &&
+      s4Tx && s4Tx.source_account === s4Prep.data.networkFeePayer &&
+      s4After.buyers[0] - s4Before.buyers[0] === -10000000n &&
+      s4After.buyers[1] - s4Before.buyers[1] === -20000000n &&
+      s4After.merchant - s4Before.merchant === 30000000n &&
+      s4After.coord - s4Before.coord === -s4Fee &&
       s4Smart.status === 200 && Boolean(s4Smart.data.entries[smartWallet]) &&
       s4SmartMissing.status === 409 && s4Muxed.status === 400,
     `prep ${s4Prep.status}, tamper ${s4Tamper.status}, missing ${s4Missing.status}, ` +
     `dup ${s4Wrong.status}, settle ${s4.data.status} ${s4.data.hash}, ` +
+    `buyer deltas ${s4After.buyers[0] - s4Before.buyers[0]},${s4After.buyers[1] - s4Before.buyers[1]} stroops (share only), coordinator delta ${s4After.coord - s4Before.coord} = -fee_charged ${s4Fee}, ` +
     `smart prep ${s4Smart.status}, smart missing ${s4SmartMissing.status}, muxed ${s4Muxed.status}`);
+
+  // X1/X2: x402-style agent deal. Create answers 402 with a
+  // PAYMENT-REQUIRED header naming every buyer and exact share, a
+  // wrong-wallet approval is refused with nothing merged, the first
+  // real approval answers 402 with only the remaining buyer, and
+  // the last approval settles with a PAYMENT-RESPONSE receipt.
+  const x402lib = require('../lib/x402');
+  const approval = kp => ({
+    'PAYMENT-SIGNATURE': x402lib.encodeHeader({
+      x402Version: 2, scheme: 'exact', network: 'stellar:testnet',
+      payload: { signedXdr: signXdr(xDeal.data.unsignedXdr, kp) },
+    }),
+  });
+  const xMerchantBefore = await xlm(merchant.publicKey());
+  const xDeal = await api('/api/agent/deals', {
+    title: 'gate x402 agent deal',
+    merchant: merchant.publicKey(),
+    buyers: buyers.slice(0, 2).map((b, i) => ({
+      address: b.publicKey(), share: String(i + 1) })),
+    asset: { code: 'XLM' }, expirySeconds: 900,
+  });
+  const xRequired = x402lib.decodeHeader(
+    xDeal.headers.get('payment-required'), 'PAYMENT-REQUIRED');
+  const xWrong = await api(xDeal.data.agentPath + '/approve', {},
+    null, approval(outsider));
+  const xFirst = await api(xDeal.data.agentPath + '/approve', {},
+    null, approval(buyers[0]));
+  const xRemaining = x402lib.decodeHeader(
+    xFirst.headers.get('payment-required'), 'PAYMENT-REQUIRED');
+  record('X1', 'x402 agent create is 402 with per-buyer accepts, wrong wallet refused, first approval leaves one buyer',
+    xDeal.status === 402 && xRequired.x402Version === 2 &&
+      xRequired.accepts.length === 2 &&
+      xRequired.accepts[0].scheme === 'exact' &&
+      xRequired.accepts[0].network === 'stellar:testnet' &&
+      xRequired.accepts[0].amount === '10000000' &&
+      xRequired.accepts[1].amount === '20000000' &&
+      xRequired.accepts.every(a =>
+        a.payTo === merchant.publicKey() &&
+        a.extra.allBuyersMustApprove === true) &&
+      xWrong.status === 400 &&
+      xFirst.status === 402 && xFirst.data.signedCount === 1 &&
+      xRemaining.accepts.length === 1 &&
+      xRemaining.accepts[0].extra.buyer === buyers[1].publicKey(),
+    `create ${xDeal.status}, accepts ${xRequired.accepts.length}, ` +
+    `wrong ${xWrong.status}, first ${xFirst.status}, ` +
+    `remaining ${xRemaining.accepts.length}`);
+  const xLast = await api(xDeal.data.agentPath + '/approve', {},
+    null, approval(buyers[1]));
+  const xReceipt = x402lib.decodeHeader(
+    xLast.headers.get('payment-response'), 'PAYMENT-RESPONSE');
+  const xPoll = await api(xDeal.data.agentPath);
+  const xMerchantAfter = await xlm(merchant.publicKey());
+  record('X2', 'x402 last approval settles, PAYMENT-RESPONSE receipt matches, settled poll is 200',
+    xLast.status === 200 && xLast.data.status === 'settled' &&
+      xReceipt.success === true &&
+      xReceipt.network === 'stellar:testnet' &&
+      xReceipt.transaction === xLast.data.resultHash &&
+      xPoll.status === 200 &&
+      Math.abs((xMerchantAfter - xMerchantBefore) - 3) < 0.0000001,
+    `settle ${xLast.status} ${xReceipt.transaction}, ` +
+    `poll ${xPoll.status}, merchant +${xMerchantAfter - xMerchantBefore}`);
 
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
