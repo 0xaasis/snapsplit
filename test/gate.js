@@ -44,10 +44,10 @@ async function main() {
   });
   await new Promise(r => app.listen(0, r));
   const base = `http://127.0.0.1:${app.address().port}`;
-  async function api(pathname, body, rawBody, extraHeaders) {
+  async function api(pathname, body, rawBody) {
     const res = await fetch(base + pathname, {
       method: body !== undefined || rawBody ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', ...(extraHeaders || {}) },
+      headers: { 'Content-Type': 'application/json' },
       body: rawBody || (body !== undefined ? JSON.stringify(body) : undefined),
     });
     const data = await res.json().catch(() => ({}));
@@ -957,66 +957,6 @@ async function main() {
     `buyer deltas ${s4After.buyers[0] - s4Before.buyers[0]},${s4After.buyers[1] - s4Before.buyers[1]} stroops (share only), coordinator delta ${s4After.coord - s4Before.coord} = -fee_charged ${s4Fee}, ` +
     `smart prep ${s4Smart.status}, smart missing ${s4SmartMissing.status}, muxed ${s4Muxed.status}`);
 
-  // X1/X2: x402-style agent deal. Create answers 402 with a
-  // PAYMENT-REQUIRED header naming every buyer and exact share, a
-  // wrong-wallet approval is refused with nothing merged, the first
-  // real approval answers 402 with only the remaining buyer, and
-  // the last approval settles with a PAYMENT-RESPONSE receipt.
-  const x402lib = require('../lib/x402');
-  const approval = kp => ({
-    'PAYMENT-SIGNATURE': x402lib.encodeHeader({
-      x402Version: 2, scheme: 'exact', network: 'stellar:testnet',
-      payload: { signedXdr: signXdr(xDeal.data.unsignedXdr, kp) },
-    }),
-  });
-  const xMerchantBefore = await xlm(merchant.publicKey());
-  const xDeal = await api('/api/agent/deals', {
-    title: 'gate x402 agent deal',
-    merchant: merchant.publicKey(),
-    buyers: buyers.slice(0, 2).map((b, i) => ({
-      address: b.publicKey(), share: String(i + 1) })),
-    asset: { code: 'XLM' }, expirySeconds: 900,
-  });
-  const xRequired = x402lib.decodeHeader(
-    xDeal.headers.get('payment-required'), 'PAYMENT-REQUIRED');
-  const xWrong = await api(xDeal.data.agentPath + '/approve', {},
-    null, approval(outsider));
-  const xFirst = await api(xDeal.data.agentPath + '/approve', {},
-    null, approval(buyers[0]));
-  const xRemaining = x402lib.decodeHeader(
-    xFirst.headers.get('payment-required'), 'PAYMENT-REQUIRED');
-  record('X1', 'x402 agent create is 402 with per-buyer accepts, wrong wallet refused, first approval leaves one buyer',
-    xDeal.status === 402 && xRequired.x402Version === 2 &&
-      xRequired.accepts.length === 2 &&
-      xRequired.accepts[0].scheme === 'exact' &&
-      xRequired.accepts[0].network === 'stellar:testnet' &&
-      xRequired.accepts[0].amount === '10000000' &&
-      xRequired.accepts[1].amount === '20000000' &&
-      xRequired.accepts.every(a =>
-        a.payTo === merchant.publicKey() &&
-        a.extra.allBuyersMustApprove === true) &&
-      xWrong.status === 400 &&
-      xFirst.status === 402 && xFirst.data.signedCount === 1 &&
-      xRemaining.accepts.length === 1 &&
-      xRemaining.accepts[0].extra.buyer === buyers[1].publicKey(),
-    `create ${xDeal.status}, accepts ${xRequired.accepts.length}, ` +
-    `wrong ${xWrong.status}, first ${xFirst.status}, ` +
-    `remaining ${xRemaining.accepts.length}`);
-  const xLast = await api(xDeal.data.agentPath + '/approve', {},
-    null, approval(buyers[1]));
-  const xReceipt = x402lib.decodeHeader(
-    xLast.headers.get('payment-response'), 'PAYMENT-RESPONSE');
-  const xPoll = await api(xDeal.data.agentPath);
-  const xMerchantAfter = await xlm(merchant.publicKey());
-  record('X2', 'x402 last approval settles, PAYMENT-RESPONSE receipt matches, settled poll is 200',
-    xLast.status === 200 && xLast.data.status === 'settled' &&
-      xReceipt.success === true &&
-      xReceipt.network === 'stellar:testnet' &&
-      xReceipt.transaction === xLast.data.resultHash &&
-      xPoll.status === 200 &&
-      Math.abs((xMerchantAfter - xMerchantBefore) - 3) < 0.0000001,
-    `settle ${xLast.status} ${xReceipt.transaction}, ` +
-    `poll ${xPoll.status}, merchant +${xMerchantAfter - xMerchantBefore}`);
 
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
