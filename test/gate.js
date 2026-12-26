@@ -683,6 +683,19 @@ async function main() {
     `after restart ${g6After.data.status} ${g6After.data.claimedCount} claimed, final ${r.data.status} ${r.data.resultHash}`);
   g6App.close();
 
+  // G7: sponsored fee. The settled envelope is a fee-bump whose fee
+  // source is the coordinator, wrapping the exact inner deal buyers
+  // signed. Buyers pay their share and no network fee.
+  const outer = TransactionBuilder.fromXDR(r.data.envelopeXdr, PASSPHRASE);
+  const isBump = outer instanceof sdk.FeeBumpTransaction;
+  record('G7', 'sponsored fee: fee-bump wrap, coordinator is fee source, inner deal unchanged',
+    r.data.status === 'settled' && r.data.feeSponsored === true && isBump &&
+      outer.feeSource !== merchant.publicKey() &&
+      !buyers.some(b => b.publicKey() === outer.feeSource) &&
+      outer.innerTransaction.operations.length === 2 &&
+      Buffer.from(outer.innerTransaction.hash()).toString('hex') !== r.data.resultHash,
+    `feeSource ${isBump ? outer.feeSource.slice(0, 6) : 'none'}, outer fee ${isBump ? outer.fee : '-'}, inner ops ${isBump ? outer.innerTransaction.operations.length : '-'}, hash ${r.data.resultHash}`);
+
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
   const failed = results.filter(x => x.result === 'FAIL');

@@ -77,6 +77,11 @@ them on the module. Fixed, redeployed, then proven below.
   buyer 2 signed through the API, merchant 10000 to 10010 XLM,
   both buyers 10000 to 9995:
   [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5)
+- Sponsored fee deal, 26 Dec 2026. The signed deal was wrapped in a
+  fee-bump envelope with the coordinator as fee source, so buyers
+  paid their share and no network fee. Merchant 10000 to 10030 XLM,
+  each buyer 10000 to 9990:
+  [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc)
 - First proof, 21 Dec, before the app existed:
   `0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9`
   (record in `docs/first-proof/result.json`, script in
@@ -158,8 +163,8 @@ mainnet or swap in a lookalike asset.
   merchant trustline and limit headroom for the full total,
   coordinator sequence and expiry, at creation and again right before
   submit. Problems are written as who has to do what.
-- Submit retries resend the same envelope, never a rebuilt one, so a
-  timeout cannot double-pay.
+- Submit retries resend the same sponsored envelope, never a rebuilt
+  one, so a timeout cannot double-pay.
 - The merchant admin token can cancel: bumping the coordinator
   sequence kills every collected signature at once. The buyer link
   cannot.
@@ -171,9 +176,13 @@ mainnet or swap in a lookalike asset.
 
 ## Who pays, and what it would charge
 
-The coordinator pays the network fee, about 0.00003 XLM per settled
-or failed submit on testnet. Buyers never pay a fee, and on a failed
-submit that small coordinator fee is the only money that moves. In
+The coordinator sponsors the network fee. At submit time the signed
+deal is wrapped in a fee-bump envelope with the coordinator as fee
+source, the sponsored transaction shape from the hackathon ideas
+page, wired into the real submit path. Buyers pay their share and
+no network fee, and wrapping after signing needs no buyer re-sign.
+On a failed submit that small sponsored fee is the only money that
+moves. In
 this version the coordinator is subsidised by whoever runs the
 server, and no product fee is taken. The honest design for charging:
 a small per-settled-deal fee billed to the merchant, either offchain
@@ -205,7 +214,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, and 41 attack tests against the
+persistent deals across restarts, sponsored network fees, and 42 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -235,9 +244,9 @@ friends after dinner.
 npm test
 ```
 
-41 gate attack tests against the real API on testnet, fresh accounts
-each run, results in `test-results.json`. Last run 25 Dec 2026:
-41 pass, 0 fail. Covered: tampered amount/destination/extra op,
+42 gate attack tests against the real API on testnet, fresh accounts
+each run, results in `test-results.json`. Last run 26 Dec 2026:
+42 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -249,7 +258,8 @@ be a clean 400, rate limits on every action, restart persistence,
 multisig pre-flight, a settling path payment deal, open spots
 locking and settling with no addresses upfront, spot release, stale
 claim expiry, join-window expiry, cancel racing a submit, Varial
-page wiring, and a filling deal surviving a restart.
+page wiring, a filling deal surviving a restart, and the sponsored
+fee-bump submit wrapping the exact signed deal.
 
 ## Honest limits
 

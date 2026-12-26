@@ -7,29 +7,30 @@
 <title>SnapSplit - group checkout, all or nothing</title>
 <style>
   :root {
-    --paper: #F6F1E7;
+    --paper: #F3EBD8;
     --card: #FFFDF8;
-    --ink: #1A2E22;
-    --muted: #5F5B4C;
-    --line: #E4DCC8;
+    --ink: #16261C;
+    --muted: #5A5543;
+    --line: #D8CDB0;
     --green: #1F7A4D;
     --green-soft: #E2EFE4;
     --amber: #E8A317;
     --amber-soft: #FBF0D3;
-    --danger: #B3402A;
+    --danger: #A83A24;
     --danger-soft: #F9E7E0;
-    --waiting: #C9BFA8;
-    --claimed: #86B598;
+    --waiting: #B7A888;
+    --claimed: #7FA98F;
     --grey: #B9B2A4;
   }
   * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; max-width: 100%; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    margin: 0; background: var(--paper); color: var(--ink);
+    margin: 0; background: var(--paper); overflow-x: hidden; color: var(--ink);
     font-size: 16px; line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 880px; margin: 0 auto; padding: 28px 18px 72px; }
+  main { width: 100%; max-width: 880px; margin: 0 auto; padding: 28px 18px 72px; }
   .serif { font-family: Georgia, "Times New Roman", serif; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; word-break: break-all; }
   a { color: var(--green); font-weight: 600; }
@@ -52,7 +53,7 @@
   }
   .hero { max-width: 620px; margin: 6px 0 26px; }
   .hero h1 {
-    font-family: Georgia, serif; font-weight: 700; font-size: 42px;
+    font-family: Georgia, serif; font-weight: 700; font-size: 48px;
     line-height: 1.08; margin: 0 0 12px; letter-spacing: -.5px; text-wrap: balance;
   }
   .hero p { color: var(--muted); margin: 0; font-size: 17px; max-width: 560px; }
@@ -61,13 +62,12 @@
     font-size: 13.5px; font-weight: 600; color: var(--ink);
   }
   .hero-points span::before {
-    content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--green); margin-right: 7px; vertical-align: 1px;
+    content: "✓"; color: var(--green); font-weight: 800; margin-right: 7px;
   }
 
   .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    padding: 28px; box-shadow: 0 1px 2px rgba(26,46,34,.05), 0 8px 24px rgba(26,46,34,.05);
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 6px;
+    padding: 36px;
   }
   .card + .card { margin-top: 18px; }
   #deal { max-width: 680px; margin-left: auto; margin-right: auto; }
@@ -88,7 +88,7 @@
   }
   input, textarea, select {
     width: 100%; padding: 12px 13px; font: inherit; color: var(--ink);
-    background: #fff; border: 1px solid #C4B998; border-radius: 10px;
+    background: #FFFEF9; border: 1.5px solid #B9AC87; border-radius: 4px;
   }
   ::placeholder { color: #7A7460; }
   select {
@@ -106,12 +106,12 @@
   .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; line-height: 1.6; }
 
   button {
-    display: block; width: 100%; background: var(--green); color: #fff; border: 0;
-    border-radius: 12px; padding: 16px 20px; font: inherit; font-size: 17px;
+    display: block; width: 100%; background: #17603E; color: #fff; border: 0;
+    border-radius: 4px; padding: 16px 20px; font: inherit; font-size: 16.5px; border-bottom: 3px solid #0F452B;
     font-weight: 700; cursor: pointer; margin-top: 22px;
     transition: background .15s ease, transform .1s ease;
   }
-  button:hover { background: #1A6B42; }
+  button:hover { background: #125233; }
   button:active { transform: scale(.99); }
   button[disabled] { opacity: .45; cursor: default; }
   button.ghost {
@@ -122,24 +122,24 @@
   button.small { width: auto; display: inline-block; padding: 8px 14px; font-size: 14px; margin-top: 10px; }
 
   .note {
-    background: var(--amber-soft); border: 1px solid #EDD9A3; border-radius: 14px;
+    background: #FFFDF8; border-left: 3px solid var(--amber); border-radius: 0;
     padding: 16px 18px; font-size: 15px; margin-top: 18px;
   }
-  .note.warn { background: var(--danger-soft); border-color: #EBC3B4; }
-  .note.good { background: var(--green-soft); border-color: #BCD8C2; }
+  .note.warn { background: var(--danger-soft); border-left-color: var(--danger); }
+  .note.good { background: var(--green-soft); border-left-color: var(--green); }
   .err { color: var(--danger); font-weight: 600; }
   .err:empty { display: none; }
 
   /* The closing circle */
-  .ring-wrap { position: relative; width: min(248px, 72vw); aspect-ratio: 1; margin: 8px auto 4px; }
+  .ring-wrap { position: relative; width: min(320px, 78vw); aspect-ratio: 1; margin: 8px auto 4px; }
   .ring-wrap svg { display: block; width: 100%; height: 100%; }
   .ring-wrap path { stroke-linecap: butt; transition: stroke .6s ease, opacity .6s ease; }
-  .ring-wrap path[stroke-dasharray] { stroke-dasharray: 22 8; }
+  .ring-wrap path[stroke-dasharray] { stroke-dasharray: 6 6; }
   .ring-center {
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 0 34px;
   }
-  .ring-total { font-family: Georgia, serif; font-size: 37px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .ring-total { font-family: Georgia, serif; font-size: 44px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .ring-asset { font-size: 13px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
   .ring-each { font-size: 14px; font-weight: 700; color: var(--green); margin-top: 3px; }
   .ring-count { font-size: 15px; font-weight: 700; margin-top: 9px; }
@@ -151,19 +151,20 @@
   .ring-wrap.settled { animation: ringPulse .9s ease-out 1; }
   /* Ink stamp over the ring once the deal is final. */
   .stamp {
+    max-width: 92vw;
     position: absolute; left: 50%; bottom: 14px; z-index: 2;
-    transform: translateX(-50%) rotate(-8deg);
-    font-family: Georgia, serif; font-weight: 700; font-size: 15px;
-    letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+    transform: translateX(-50%) rotate(-7deg);
+    font-family: Georgia, serif; font-weight: 700; font-size: 18px;
+    letter-spacing: .18em; text-transform: uppercase; white-space: nowrap;
     padding: 5px 12px 4px; border: 2.5px solid currentColor; border-radius: 6px;
-    background: rgba(255,253,248,.45); opacity: .92; pointer-events: none;
+    background: transparent; opacity: .9; mix-blend-mode: multiply; outline: 1px solid currentColor; outline-offset: 3px; pointer-events: none;
     animation: stampIn .35s ease-out 1;
   }
   .stamp.ok { color: var(--green); }
   .stamp.bad { color: var(--danger); }
   @keyframes stampIn {
-    from { transform: translateX(-50%) rotate(-8deg) scale(1.7); opacity: 0; }
-    to { transform: translateX(-50%) rotate(-8deg) scale(1); opacity: .92; }
+    from { transform: translateX(-50%) rotate(-7deg) scale(1.6); opacity: 0; }
+    to { transform: translateX(-50%) rotate(-7deg) scale(1); opacity: .9; }
   }
   .merchant-line { text-align: center; color: var(--muted); margin-top: 6px; }
   .deal-legend { margin-top: 2px; }
@@ -186,19 +187,20 @@
   .pill.open-spot { background: transparent; border: 1.5px dashed var(--waiting); color: var(--muted); }
 
   .share-card {
-    background: var(--green-soft); border: 1.5px solid var(--green); border-radius: 16px;
-    padding: 18px 20px; margin-top: 22px; text-align: center;
+    border-top: 2px dashed var(--waiting); border-radius: 0;
+    padding: 18px 2px 4px; margin-top: 26px; text-align: left;
   }
-  .share-card .lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
-  .share-big { font-family: Georgia, serif; font-size: 36px; font-weight: 700; margin: 2px 0 4px; color: var(--ink); }
-  .share-card p { margin: 0; font-size: 14.5px; color: #2C4A38; }
+  .fee-line { font-size: 13.5px; font-weight: 700; color: var(--green); margin-top: 8px; }
+  .share-card .lbl { font-size: 11px; letter-spacing: .12em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
+  .share-big { font-family: Georgia, serif; font-size: 40px; font-variant-numeric: tabular-nums; font-weight: 700; margin: 2px 0 4px; color: var(--ink); }
+  .share-card p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
   .result {
-    border-radius: 16px; padding: 20px; margin-top: 22px; text-align: center;
-    background: #ECE7D9; font-size: 15px;
+    border-radius: 0; border-top: 2px dashed var(--waiting); padding: 20px 2px 4px; margin-top: 26px; text-align: left;
+    background: transparent; font-size: 15px;
   }
-  .result.good { background: var(--green-soft); }
-  .result.bad { background: var(--danger-soft); }
+  .result.good { background: transparent; }
+  .result.bad { background: transparent; }
   .result .headline { font-family: Georgia, serif; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
   .result .mono { display: block; margin-top: 10px; color: var(--muted); }
 
@@ -213,13 +215,13 @@
   .row:last-child { border-bottom: 0; }
   .row .k { color: var(--muted); flex: none; }
   .row .v { text-align: right; min-width: 0; }
-  .buyer-row { cursor: pointer; border-radius: 12px; padding-left: 10px; padding-right: 10px; min-height: 60px; }
+  .buyer-row { cursor: pointer; border-radius: 0; padding-left: 10px; padding-right: 10px; min-height: 60px; }
   .buyer-row:hover { background: #FBF7EC; }
   .buyer-row:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
-  .buyer-row.mine { background: var(--amber-soft); box-shadow: inset 0 0 0 1.5px var(--amber); border-bottom-color: transparent; }
+  .buyer-row.mine { background: var(--amber-soft); box-shadow: inset 3px 0 0 var(--amber); border-bottom-color: transparent; }
   .buyer-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .avatar {
-    width: 40px; height: 40px; border-radius: 50%; flex: none;
+    width: 28px; height: 28px; border-radius: 50%; flex: none;
     display: flex; align-items: center; justify-content: center;
     font-size: 13px; font-weight: 800; letter-spacing: .03em;
     background: #ECE7D9; color: var(--muted); border: 2px dashed var(--waiting);
@@ -241,7 +243,7 @@
   summary:hover { color: var(--ink); }
   details .note { margin-top: 12px; }
   .link-box {
-    background: #fff; border: 1px solid var(--line); border-radius: 11px;
+    background: #FFFEF9; border: 1.5px solid var(--line); border-radius: 4px;
     padding: 12px 14px; margin-top: 10px;
   }
   footer { text-align: center; color: var(--muted); font-size: 13.5px; margin-top: 30px; }
@@ -252,11 +254,11 @@
   }
   @media (max-width: 760px) {
     main { padding: 20px 14px 56px; }
-    .hero h1 { font-size: 30px; }
-    .card { padding: 22px 18px; border-radius: 18px; }
+    .hero h1 { font-size: 32px; }
+    .card { padding: 20px; border-radius: 6px; }
     .create-grid { grid-template-columns: 1fr; gap: 8px; }
     .preview { order: 1; position: static; padding-top: 0; }
-    .preview .ring-wrap { width: 188px; }
+    .preview .ring-wrap { width: 200px; }
     .preview .cap { margin-top: 8px; font-size: 13.5px; }
     .legend { margin-top: 10px; }
     .form-col { order: 2; }
@@ -265,7 +267,7 @@
     .field-row label { min-height: 37px; display: flex; align-items: flex-end; }
     .deal-title, .deal-sub { text-align: left; margin-left: 0; margin-right: 0; }
     .merchant-line { text-align: left; }
-    .stamp { font-size: 13px; }
+    .stamp { font-size: 15px; }
     /* On a phone there is no extension button, so claiming by
        address is the main action and should look like it. */
     #joinAddrBtn { background: var(--green); color: #fff; border: 0; }
@@ -309,7 +311,7 @@
           when the whole group has signed.</p>
           <div class="legend">
             <span><i style="background:#1F7A4D"></i>signed</span>
-            <span><i style="background:#E8A317"></i>a buyer</span>
+            <span><i style="background:#E8A317"></i>you</span>
             <span><i style="background:#B0A284"></i>waiting</span>
           </div>
         </aside>
@@ -471,11 +473,11 @@ function ringArcs(segments, gapScale) {
       // faint solid base under the dashes so the segment still reads
       // as one piece of the ring, just not filled in yet
       arcs += '<path d="' + path + '" fill="none" stroke="#EFE8D6" ' +
-        'stroke-width="17" stroke-linecap="round"/>';
+        'stroke-width="20" stroke-linecap="butt"/>';
     }
     arcs += '<path d="' + path + '" fill="none" stroke="' + SEG_COLORS[seg.state] +
-      '" stroke-width="17" stroke-linecap="round"' +
-      (dashed ? ' stroke-dasharray="10 8"' : '') + '/>';
+      '" stroke-width="20" stroke-linecap="butt"' +
+      (dashed ? ' stroke-dasharray="6 6"' : '') + '/>';
   });
   return arcs;
 }
@@ -593,7 +595,7 @@ function drawPreview() {
     while (shares.length < 2) shares.push(shares[0] > 0 ? shares[0] : 1);
   }
   const segments = shares.map((share, i) =>
-    ({ state: i === 0 ? 'mine' : 'waiting', share }));
+    ({ state: 'waiting', share }));
   $('previewRing').innerHTML = ringSvg(segments,
     ringCenter(total || '...', assetCode,
       count ? count + (count === 1 ? ' buyer' : ' buyers') : 'your group', '', eachText),
@@ -738,7 +740,7 @@ function render() {
       '<div class="share-big">' + esc(shareShown) + ' ' + esc(d.asset.code) + '</div><p>' +
       (d.payAsset && mine && mine.payExpected ? 'You pay in XLM: about ' + esc(mine.payExpected) + ' XLM, never more than ' +
         esc(mine.payUpTo) + ' XLM. The merchant still receives exactly ' + esc(mine.share) + ' USDC.<br>' : '') +
-      shareNote + '</p></div>';
+      shareNote + '</p><div class="fee-line">\u2713 Network fee \u2014 0 for you \u00b7 sponsor pays</div></div>';
   }
 
   let details = '<div class="section-lbl">Deal details</div>';

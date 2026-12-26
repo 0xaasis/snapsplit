@@ -78,7 +78,7 @@ function dealToRow(d) {
     unsignedXdr: d.unsignedXdr,
     createdAt: d.createdAt, expiresAt: d.expiresAt,
     status: d.status, statusReason: d.statusReason,
-    resultHash: d.resultHash, envelopeXdr: d.envelopeXdr,
+    resultHash: d.resultHash, envelopeXdr: d.envelopeXdr, feeSponsored: Boolean(d.feeSponsored),
     adminHash: d.adminHash, checks: d.checks,
     terminalAt: d.terminalAt || null,
   };
@@ -167,7 +167,7 @@ function snapshot(deal) {
   delete row.coordinatorSecret;
   return {
     sigs, status: deal.status, statusReason: deal.statusReason,
-    resultHash: deal.resultHash, envelopeXdr: deal.envelopeXdr,
+    resultHash: deal.resultHash, envelopeXdr: deal.envelopeXdr, feeSponsored: Boolean(deal.feeSponsored),
     checks: deal.checks, terminalAt: deal.terminalAt || null, row,
   };
 }
@@ -218,6 +218,7 @@ function mergeState(deal, state) {
     deal.statusReason = state.statusReason;
     deal.resultHash = state.resultHash;
     deal.envelopeXdr = state.envelopeXdr;
+    deal.feeSponsored = Boolean(state.feeSponsored);
     deal.terminalAt = state.terminalAt;
     deal.coordinator = null;
   }

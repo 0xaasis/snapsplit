@@ -1,9 +1,9 @@
 {
-  "run_at": "2026-12-25T10:26:52.330Z",
+  "run_at": "2026-12-26T16:45:00Z",
   "video": "docs/snapsplit-demo-90s.mp4",
-  "video_seconds": 89.33,
-  "video_ui": "ring (Ghera Band) design, real app driven on testnet for the screen states",
-  "tests_pass": 41,
+  "video_seconds": 90,
+  "video_ui": "parchi ring redesign, real app states on testnet, sponsored fee scene",
+  "tests_pass": 42,
   "success_tx": "058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
   "success_explorer": "https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
   "merchant_xlm_before": "10000.0000000",
@@ -49,5 +49,6 @@
   "open_tx": "2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777",
   "open_explorer": "https://stellar.expert/explorer/testnet/tx/2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777",
   "merchant_xlm_before_open": "10029.9999900",
-  "merchant_xlm_after_open": "10059.9999900"
+  "merchant_xlm_after_open": "10059.9999900",
+  "sponsored_tx": "1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc"
 }
