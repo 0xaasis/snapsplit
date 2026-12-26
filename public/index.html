@@ -152,10 +152,10 @@
   /* Ink stamp over the ring once the deal is final. */
   .stamp {
     max-width: 92vw;
-    position: absolute; left: 50%; bottom: 14px; z-index: 2;
+    position: absolute; left: 50%; bottom: 34px; z-index: 2;
     transform: translateX(-50%) rotate(-7deg);
     font-family: Georgia, serif; font-weight: 700; font-size: 18px;
-    letter-spacing: .18em; text-transform: uppercase; white-space: nowrap;
+    letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
     padding: 5px 12px 4px; border: 2.5px solid currentColor; border-radius: 6px;
     background: transparent; opacity: .9; mix-blend-mode: multiply; outline: 1px solid currentColor; outline-offset: 3px; pointer-events: none;
     animation: stampIn .35s ease-out 1;
@@ -425,7 +425,7 @@ async function copyText(text, btn) {
 // waiting | open | problem | grey.
 const SEG_COLORS = {
   signed: '#1F7A4D', mine: '#E8A317', claimed: '#86B598',
-  waiting: '#B0A284', open: '#DDD3BC', problem: '#B3402A', grey: '#B9B2A4',
+  waiting: '#D8CDB0', open: '#DDD3BC', problem: '#B3402A', grey: '#B9B2A4',
 };
 // Segment size follows the share: span = share / total * 360, but a
 // tiny share still gets a visible piece (about 12 degrees) and the
@@ -468,7 +468,7 @@ function ringArcs(segments, gapScale) {
     angle += spans[i];
     const large = (a1 - a0) > 180 ? 1 : 0;
     const path = 'M ' + pt(a0) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + pt(a1);
-    const dashed = seg.state === 'waiting' || seg.state === 'open';
+    const dashed = seg.state === 'open';
     if (dashed) {
       // faint solid base under the dashes so the segment still reads
       // as one piece of the ring, just not filled in yet
@@ -719,7 +719,9 @@ function render() {
     'whole thing fails and no buyer balance moves.</p>';
   // The share is big and early, also while spots are still open, so
   // nobody claims a spot without seeing what it costs.
-  const shareShown = mine ? mine.share : (filling ? d.shareEach : null);
+  const equalShare = d.buyers.every(b => b.share === d.buyers[0].share)
+    ? d.buyers[0].share : null;
+  const shareShown = mine ? mine.share : (filling ? d.shareEach : equalShare);
   if (shareShown && !TERMINAL.includes(d.status)) {
     let shareNote;
     if (filling && mine) {
@@ -731,7 +733,7 @@ function render() {
     } else if (filling) {
       shareNote = 'This is what one spot pays. Claiming a spot is not paying, ' +
         'and nobody is charged unless the whole group settles.';
-    } else if (mine.signed) {
+    } else if (mine && mine.signed) {
       shareNote = 'You already signed. Nothing is charged until the whole group settles.';
     } else {
       shareNote = 'Signing is not paying. You are only charged if the whole group settles.';
@@ -914,7 +916,7 @@ function renderSignArea() {
   } else if (!mine) {
     html += '<p class="err">This wallet is not part of this deal. Switch account in Varial, or check you opened the right link.</p>' +
       '<p class="mono">Connected: ' + esc(walletAddress) + '</p>';
-  } else if (mine.signed) {
+  } else if (mine && mine.signed) {
     html += '<p><b>You signed.</b> Nothing is charged yet. ' +
       (allSigned ? 'Everyone signed, settlement is being tried.'
         : 'Waiting for the rest of the group. If someone does not see your ' +
