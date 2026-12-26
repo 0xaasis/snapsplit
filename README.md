@@ -16,11 +16,12 @@ atomic transactions are the contract.
 Hosted demo, Stellar testnet only:
 [snapsplit.pages.dev](https://snapsplit.pages.dev)
 
-90 second demo video, captions on screen, current UI:
+90 second demo video, captions on screen, current UI, success and
+refused scenes:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-The video file is hosted with the demo. Its script is in
-`docs/demo-script.md` and the record of the proof run behind it is
-in `docs/demo-video-result.json`.
+The video file is hosted with the live demo, not in this repo. Its
+script is in `docs/demo-script.md` and the record of the proof run
+behind it is in `docs/demo-video-result.json`.
 
 The hosted version keeps no database. The whole deal state travels
 inside the group link itself, encrypted with a server secret, so the
@@ -127,6 +128,7 @@ are also 26 Dec, listed with the hashes.
 | Varial popup deal | 26 Dec 2026 | Real extension connect and sign | [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5) |
 | Fee-bump deal | 26 Dec 2026 | Fee escalation shape, inner unchanged | [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc) |
 | SEP-7 callback deal | 26 Dec 2026 | Signed XDR posted to callback, settled | [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635) |
+| Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
 
 Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
@@ -278,7 +280,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, sponsored network fees, and 48 attack tests against the
+persistent deals across restarts, sponsored network fees, and 49 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -331,7 +333,7 @@ The git history shows the same dates.
 npm test
 ```
 
-48 gate attack tests against the real API on testnet, fresh accounts
+49 gate attack tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 26 Dec 2026:
 48 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
@@ -408,9 +410,11 @@ escalation on tx_insufficient_fee with the inner deal unchanged.
 - A real mobile wallet scan test for the SEP-7 flow, merchant
   webhooks, trustline setup help inside the deal page.
 - The merchant fee described above.
-- Wiring the Soroban settlement mode below into the web page with
-  wallet auth-entry signing, tested with a real wallet. The core
-  stays classic atomic transactions.
+- Testing Soroban auth-entry signing with a real wallet, and phone
+  signing through WalletConnect once we have our own WalletConnect
+  project ID. The kit WalletConnect module cannot sign auth entries,
+  so phone signing stays on the classic SEP-7 route for now. The
+  core stays classic atomic transactions.
 - Muxed merchant addresses, resolved properly for pre-flight checks.
 
 ## Soroban settlement mode (optional, next to the classic flow)
@@ -481,11 +485,19 @@ stellar CLI 30.1.0. Wasm sha256:
 
 ### Known limits
 
-- Wallet signing is not tested. The helper's `signAuthEntryWithWallet`
-  path (Stellar Wallets Kit 2.3.0+ `signAuthEntry`, WalletConnect, Varial)
-  has not been run with a real wallet. The testnet proof signed each
-  buyer's entry with a local throwaway key through the same helper.
-- The helper is not wired into the server or the web page yet.
+- Wallet signing is not tested. The deal page wires Soroban mode
+  next to the classic flow: prepare through `POST /api/soroban/prepare`,
+  each buyer signs their entry with Varial `signAuthEntry` or pastes a
+  signed entry, submit through `POST /api/soroban/submit`. That wired
+  path settled on testnet on 27 Dec 2026, merchant 10000 to 10015 XLM:
+  [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef)
+  (`docs/soroban-mode-proof.mjs` reruns it). The proof signed entries
+  with local throwaway keys through the same API. A real wallet
+  auth-entry popup has not been run yet, and is not claimed.
+- Phone signing for Soroban mode is not wired. The Stellar Wallets
+  Kit WalletConnect module does not support `signAuthEntry`, and it
+  needs our own WalletConnect project ID. Phone buyers sign the
+  classic deal over SEP-7 instead, proven above.
 - Testnet only. The RPC URL is fixed to testnet in the helper.
 - A signed auth entry is not tied to the transaction that carries it.
   Anyone holding all signed entries can submit them until their expiry

@@ -848,6 +848,37 @@ async function main() {
         .startsWith(s3Sign.data.txHashShort),
     `attempts ${feeAttempts}, outer fee ${s3Outer.fee}, hash ${s3Sign.data.resultHash}`);
 
+
+  // S4: Soroban mode API. Prepare a real settle call for two buyers,
+  // refuse a tampered ticket and a missing entry, then sign both
+  // entries with throwaway keys and settle in one contract call.
+  const settleLib = require('../lib/sorobanSettle');
+  const s4Prep = await api('/api/soroban/prepare', {
+    merchant: merchant.publicKey(), asset: { code: 'XLM' },
+    buyers: buyers.slice(0, 2).map((b, i) => ({
+      address: b.publicKey(), share: String(i + 1) })),
+  });
+  const s4Signed = [];
+  for (const b of buyers.slice(0, 2)) {
+    const entry = settleLib.authEntryFromXdr(s4Prep.data.entries[b.publicKey()]);
+    s4Signed.push(settleLib.authEntryToXdr(
+      await settleLib.signAuthEntryWithKeypair(entry, b, s4Prep.data.expiresLedger)));
+  }
+  const s4Tamper = await api('/api/soroban/submit', {
+    ticket: s4Prep.data.ticket.slice(0, -4) + 'AAAA', signedEntries: s4Signed });
+  const s4Missing = await api('/api/soroban/submit', {
+    ticket: s4Prep.data.ticket, signedEntries: [s4Signed[0]] });
+  const s4Wrong = await api('/api/soroban/submit', {
+    ticket: s4Prep.data.ticket, signedEntries: [s4Signed[0], s4Signed[0]] });
+  const s4 = await api('/api/soroban/submit', {
+    ticket: s4Prep.data.ticket, signedEntries: s4Signed });
+  record('S4', 'soroban mode: prepare, tamper and missing refused, one call settles',
+    s4Prep.status === 200 && s4Tamper.status === 400 &&
+      s4Missing.status === 409 && s4Wrong.status === 409 &&
+      s4.status === 200 && s4.data.status === 'SUCCESS',
+    `prep ${s4Prep.status}, tamper ${s4Tamper.status}, missing ${s4Missing.status}, ` +
+    `dup ${s4Wrong.status}, settle ${s4.data.status} ${s4.data.hash}`);
+
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));
   const failed = results.filter(x => x.result === 'FAIL');

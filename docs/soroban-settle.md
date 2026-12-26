@@ -66,11 +66,19 @@ stellar CLI 30.1.0. Wasm sha256:
 
 ### Known limits
 
-- Wallet signing is not tested. The helper's `signAuthEntryWithWallet`
-  path (Stellar Wallets Kit 2.3.0+ `signAuthEntry`, WalletConnect, Varial)
-  has not been run with a real wallet. The testnet proof signed each
-  buyer's entry with a local throwaway key through the same helper.
-- The helper is not wired into the server or the web page yet.
+- Wired into the app on 27 Dec 2026: deal page Soroban mode panel,
+  `POST /api/soroban/prepare` and `POST /api/soroban/submit` in
+  `lib/sorobanMode.js`, classic flow unchanged and still the default.
+  Wired proof, 2 buyers 5 + 10 XLM, merchant 10000 to 10015:
+  [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef)
+  Rerun with `node docs/soroban-mode-proof.mjs`.
+- Wallet signing is not tested. The page calls Varial
+  `signAuthEntry`, and a signed entry can be pasted, but a real wallet
+  auth-entry popup has not been run yet. The proof signed entries
+  with local throwaway keys through the same API.
+- Phone signing stays classic SEP-7: the Stellar Wallets Kit
+  WalletConnect module cannot sign auth entries and needs our own
+  WalletConnect project ID.
 - Testnet only. The RPC URL is fixed to testnet in the helper.
 - A signed auth entry is not tied to the transaction that carries it.
   Anyone holding all signed entries can submit them until their expiry

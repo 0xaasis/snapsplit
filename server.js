@@ -3,6 +3,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { DealStore, DealError, TERMINAL } = require('./lib/deals');
+const { prepareSorobanDeal, submitSorobanDeal, SorobanModeError } = require('./lib/sorobanMode');
+const crypto = require('crypto');
 
 function createServer(options = {}) {
   // Deals persist across restarts by default. Tests and the demo pass
@@ -14,6 +16,8 @@ function createServer(options = {}) {
       (process.env.COORDINATOR_POOL || '').split(',').map(s => s.trim()).filter(Boolean),
     dataFile,
   });
+  const sorobanSecret = options.sorobanSecret || process.env.SNAP_TOKEN_SECRET ||
+    crypto.randomBytes(32).toString('hex');
   const limits = {
     createPerHour: options.createPerHour ?? 30,
     badTokenPerMinute: options.badTokenPerMinute ?? 20,
@@ -133,6 +137,17 @@ function createServer(options = {}) {
           adminToken,
         });
       }
+      if (req.method === 'POST' &&
+          (url.pathname === '/api/soroban/prepare' || url.pathname === '/api/soroban/submit')) {
+        if (rateLimited(`soroban:${ip}`, limits.submitPerMinute, 60000)) {
+          return send(res, 429, { error: 'too many soroban attempts, slow down' });
+        }
+        const body = bodyObject(await readBody(req));
+        const out = url.pathname.endsWith('prepare')
+          ? await prepareSorobanDeal(body, sorobanSecret)
+          : await submitSorobanDeal(body, sorobanSecret);
+        return send(res, 200, out);
+      }
       const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock|sep7))?$/);
       if (match) {
         let tokenText;
@@ -233,7 +248,9 @@ function createServer(options = {}) {
       }
       return send(res, 404, { error: 'not found' });
     } catch (e) {
-      if (e instanceof DealError) return send(res, e.status, { error: e.message });
+      if (e instanceof DealError || e instanceof SorobanModeError) {
+        return send(res, e.status, { error: e.message });
+      }
       console.error('server error:', e.message);
       return send(res, 500, { error: 'something broke on our side, the deal state is unchanged' });
     }

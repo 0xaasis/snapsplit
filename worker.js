@@ -21,6 +21,7 @@ import { Buffer } from 'node:buffer';
 import { DealStore, DealError, TERMINAL } from './lib/deals.js';
 import { Keypair, Asset, TransactionBuilder, PASSPHRASE, server as horizon } from './lib/stellar.js';
 import indexHtml from './public/index.html';
+import { prepareSorobanDeal, submitSorobanDeal, SorobanModeError } from './lib/sorobanMode.js';
 
 const MAX_TOKEN_CHARS = 20000;
 
@@ -489,6 +490,17 @@ export default {
         });
       }
 
+      if (request.method === 'POST' &&
+          (url.pathname === '/api/soroban/prepare' || url.pathname === '/api/soroban/submit')) {
+        if (rateLimited(`soroban:${ip}`, LIMITS.submitPerMinute, 60000)) {
+          return send(429, { error: 'too many soroban attempts, slow down' });
+        }
+        const body = bodyObject(await readBody(request));
+        const out = url.pathname.endsWith('prepare')
+          ? await prepareSorobanDeal(body, secret)
+          : await submitSorobanDeal(body, secret);
+        return send(200, out);
+      }
       const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock|sep7))?$/);
       if (match) {
         let tokenText;
@@ -607,7 +619,9 @@ export default {
       }
       return send(404, { error: 'not found' });
     } catch (e) {
-      if (e instanceof DealError) return send(e.status, { error: e.message });
+      if (e instanceof DealError || e instanceof SorobanModeError) {
+        return send(e.status, { error: e.message });
+      }
       console.error('worker error:', e.message);
       return send(500, { error: 'something broke on our side, the deal state is unchanged' });
     }

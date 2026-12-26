@@ -680,6 +680,9 @@ const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 let deal = null, walletAddress = null, selectedAddress = null, prevStatus = null;
 let timer = null, pollTimer = null, busy = false;
 let prevSigned = new Set();
+// Soroban mode state. Kept outside the re-rendered sign area so the
+// polling refresh cannot wipe a prepared deal or collected entries.
+let sorobanPrep = null, sorobanSigned = {}, sorobanResult = null, sorobanBusy = false;
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function announce(msg) {
@@ -1532,6 +1535,69 @@ function renderSignArea() {
     '<button class="ghost" id="pasteBtn">Send signed transaction</button></details>';
   }
 
+
+  // Soroban mode, next to the classic flow. Same deal, second way to
+  // settle: one contract call, each buyer signs only their own auth
+  // entry, money moves buyer to merchant and the contract holds
+  // nothing. Classic stays the default above.
+  if (deal.unsignedXdr && deal.buyers.every(b => b.address)) {
+    html += '<details id="sorobanDetails"' + (sorobanPrep ? ' open' : '') +
+      '><summary>Soroban mode: settle in one contract call instead</summary>' +
+      '<p>Same group, same shares. Each buyer signs only their own ' +
+      'authorization entry with signAuthEntry, then one contract call ' +
+      'pays the merchant. If anyone has not signed or cannot pay, the ' +
+      'whole call reverts and nobody pays. The contract never holds ' +
+      'the money. Signing is not paying, and a signed entry cannot be ' +
+      'taken back before it expires (about 30 minutes).</p>';
+    if (deal.payAsset) {
+      html += '<p class="hint">Not for this deal: buyers here pay XLM ' +
+        'while the merchant receives USDC, and Soroban mode settles in ' +
+        'one token. Use the classic signing above.</p>';
+    } else if (!sorobanPrep) {
+      html += '<button class="ghost" id="sorobanPrepare">Prepare Soroban settle</button>' +
+        '<p class="hint">Prepares the contract call for this exact group ' +
+        'and checks it can settle before anyone signs. Wallet auth-entry ' +
+        'signing is wired through Varial, and a signed entry can also be ' +
+        'pasted below. Phone signing stays on the classic SEP-7 route ' +
+        'above: the WalletConnect module cannot sign auth entries.</p>';
+    } else {
+      const done = deal.buyers.filter(b => sorobanSigned[b.address]).length;
+      html += '<p><b>' + done + ' of ' + deal.buyerCount +
+        ' Soroban entries signed.</b> Contract ' +
+        '<span class="mono">' + esc(sorobanPrep.contractId.slice(0, 8)) + '...</span>, ' +
+        'total ' + esc(sorobanPrep.total) + ' ' + esc(sorobanPrep.asset.code) +
+        ' to the merchant in one call.</p>';
+      for (const b of deal.buyers) {
+        html += '<div class="row"><span class="k mono">' +
+          esc(b.address.slice(0, 6)) + '...' + esc(b.address.slice(-4)) +
+          '</span><span class="v">' + esc(b.share) + ' ' + esc(deal.asset.code) +
+          (sorobanSigned[b.address] ? ' - signed' : ' - not signed yet') + '</span></div>';
+      }
+      const mineS = walletAddress && deal.buyers.find(b => b.address === walletAddress);
+      if (mineS && !sorobanSigned[walletAddress]) {
+        html += '<button id="sorobanSign">Sign my Soroban entry (' +
+          esc(mineS.share) + ' ' + esc(deal.asset.code) + ')</button>';
+      } else if (!walletAddress && !isMobile) {
+        html += '<p class="hint">Connect Varial above to sign your entry, ' +
+          'or paste a signed entry below.</p>';
+      }
+      html += '<label for="sorobanEntryIn">Or paste a signed auth entry (XDR)</label>' +
+        '<textarea id="sorobanEntryIn"></textarea>' +
+        '<button class="ghost" id="sorobanPaste">Add signed entry</button>';
+      if (done === deal.buyerCount && !sorobanResult) {
+        html += '<button id="sorobanSubmit">Settle in one contract call</button>';
+      }
+      if (sorobanResult) {
+        html += '<p><b>' + esc(sorobanResult.status) + '</b> ' +
+          esc(sorobanResult.note || '') + '<br>' +
+          (sorobanResult.explorerUrl
+            ? '<a href="' + esc(sorobanResult.explorerUrl) +
+              '" target="_blank" rel="noreferrer">Open the transaction</a>' : '') +
+          '</p>';
+      }
+    }
+    html += '</details>';
+  }
   html += '<details id="adminDetails"><summary>Merchant: ' +
     (deal.status === 'filling' ? 'release a spot, or cancel this deal' : 'cancel this deal') +
     '</summary>' +
@@ -1591,6 +1657,29 @@ function renderSignArea() {
   };
   if (retry) retry.onclick = () => postAction('/submit', {}, retry, 'Settling...');
   if (check) check.onclick = () => postAction('/preflight', {}, check, 'Checking...');
+  const sPrep = $('sorobanPrepare'), sSign = $('sorobanSign');
+  const sPaste = $('sorobanPaste'), sSubmit = $('sorobanSubmit');
+  if (sPrep) sPrep.onclick = () => sorobanPrepare(sPrep);
+  if (sSign) sSign.onclick = () => sorobanSignMine(sSign);
+  if (sPaste) sPaste.onclick = () => {
+    const value = $('sorobanEntryIn').value.trim();
+    if (!value) return;
+    if (/^S[A-Z2-7]{55}$/.test(value)) {
+      $('dealErr').textContent = 'That looks like a secret key. Never paste it anywhere.';
+      return;
+    }
+    // The server checks the entry approves exactly this deal before
+    // submit. Here we only hold it against the selected buyer row, or
+    // the connected wallet, so the count can move.
+    const who = walletAddress || selectedAddress;
+    if (!who || !deal.buyers.find(b => b.address === who)) {
+      $('dealErr').textContent = 'Tap your buyer row first, then paste your signed entry.';
+      return;
+    }
+    sorobanSigned[who] = value;
+    render();
+  };
+  if (sSubmit) sSubmit.onclick = () => sorobanSubmitAll(sSubmit);
   if (cancel) cancel.onclick = () => {
     if (!confirm('Cancel this deal? Collected signatures stop working and nobody is charged.')) return;
     postAction('/cancel', { adminToken: $('adminIn').value.trim() }, cancel, 'Cancelling...');
@@ -1709,6 +1798,79 @@ async function joinDeal(address, btn) {
   }
   selectedAddress = address;
   await postAction('/join', { address }, btn, 'Claiming your spot...');
+}
+
+
+async function sorobanPrepare(btn) {
+  $('dealErr').textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Preparing contract call...';
+  try {
+    sorobanPrep = await api('/api/soroban/prepare', {
+      method: 'POST',
+      body: JSON.stringify({
+        merchant: deal.merchant,
+        asset: deal.asset,
+        buyers: deal.buyers.map(b => ({ address: b.address, share: b.share })),
+      }),
+    });
+    sorobanSigned = {};
+    sorobanResult = null;
+    render();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Prepare Soroban settle';
+    $('dealErr').textContent = e.message;
+  }
+}
+
+async function sorobanSignMine(btn) {
+  $('dealErr').textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Waiting for your signature in Varial...';
+  try {
+    const sdk = await varial();
+    await checkWallet(sdk);
+    if (!sdk.signAuthEntry) {
+      throw new Error('this Varial version cannot sign auth entries. ' +
+        'Use the classic signing above, or paste a signed entry below.');
+    }
+    const entryXdr = sorobanPrep.entries[walletAddress];
+    if (!entryXdr) throw new Error('no Soroban entry for this wallet in this deal');
+    const result = await sdk.signAuthEntry(entryXdr, {
+      networkPassphrase: TESTNET, address: walletAddress,
+    });
+    const signErr = walletError(result, 'signing was refused');
+    if (signErr) throw signErr;
+    const signed = result.signedAuthEntry || result.signedEntry;
+    if (!signed) throw new Error('Varial returned no signed auth entry');
+    sorobanSigned[walletAddress] = signed;
+    render();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Sign my Soroban entry';
+    $('dealErr').textContent = e.message + ' Nothing was sent, nothing was charged.';
+  }
+}
+
+async function sorobanSubmitAll(btn) {
+  $('dealErr').textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Settling in one contract call...';
+  try {
+    sorobanResult = await api('/api/soroban/submit', {
+      method: 'POST',
+      body: JSON.stringify({
+        ticket: sorobanPrep.ticket,
+        signedEntries: deal.buyers.map(b => sorobanSigned[b.address]),
+      }),
+    });
+    render();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Settle in one contract call';
+    $('dealErr').textContent = e.message;
+  }
 }
 
 async function signWithWallet() {
