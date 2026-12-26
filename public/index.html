@@ -549,13 +549,16 @@
           <label for="expiry">Signing window, once everyone is in</label>
           <div class="chips" id="expiryChips" role="group" aria-label="Signing window presets">
             <button type="button" data-min="15">15 minutes</button>
+            <button type="button" data-min="30" class="on">30 minutes</button>
             <button type="button" data-min="60">1 hour</button>
-            <button type="button" data-min="240" class="on">4 hours</button>
+            <button type="button" data-min="240">4 hours</button>
             <button type="button" data-min="1440">24 hours</button>
           </div>
-          <input id="expiry" type="number" value="240" min="1" max="1440" inputmode="numeric" aria-label="Signing window in minutes">
+          <input id="expiry" type="number" value="30" min="1" max="1440" inputmode="numeric" aria-label="Signing window in minutes">
           <p class="hint">Minutes, if you want an exact number. The clock starts
-          when the group is full, not when you create the deal.</p>
+          when the group is full, not when you create the deal. Thirty minutes
+          is the default on purpose: a signature lives only as long as the
+          group needs, and the deal page counts it down in the open.</p>
           <p class="total-line" id="totalLine" aria-live="polite"></p>
           <p class="note">A signature cannot be taken back. Keep the window as short
           as the group honestly needs.</p>
@@ -571,7 +574,7 @@
     </section>
 
     <section class="strip" aria-labelledby="proofH">
-      <h2 id="proofH">Proof first, then the pitch</h2>
+      <h2 id="proofH">Proof, then the pitch</h2>
       <p class="strip-lead">Real testnet deals, run through this same page and API.
       Open any hash and check the operations yourself.</p>
       <div class="proof-grid">
@@ -600,7 +603,7 @@
           <a class="hash" href="https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5" target="_blank" rel="noreferrer">2d5d5d89... on the explorer</a>
         </div>
         <div class="proof-card">
-          <div class="tag">Fee sponsored</div>
+          <div class="tag">Fee escalation</div>
           <h3>The fee can rise without asking anyone to re-sign</h3>
           <p>Buyers never paid the network fee here, the coordinator is the
           transaction source. The fee-bump wrap adds the useful part: if the
@@ -1346,6 +1349,8 @@ function render() {
       if (!el) return;
       el.textContent = countdown();
       el.classList.toggle('urgent', new Date(deadline()) - Date.now() < 5 * 60 * 1000);
+      const el2 = $('cd2');
+      if (el2) el2.textContent = countdown();
     }, 1000);
   }
 }
@@ -1472,7 +1477,8 @@ function renderSignArea() {
         ? '<div class="row"><span class="k">USDC issuer</span><span class="v mono">' +
           esc(deal.asset.issuer) + '</span></div>' : '') +
       '<div class="row"><span class="k">Network</span><span class="v">Stellar Testnet</span></div>' +
-      '<div class="row"><span class="k">Signing closes</span><span class="v">' + esc(expiryText()) + '</span></div>' +
+      '<div class="row"><span class="k">Signing closes</span><span class="v">' + esc(expiryText()) +
+      ' (<span id="cd2">' + countdown() + '</span>)</span></div>' +
       '<div class="row"><span class="k">Network fee for you</span><span class="v">0, coordinator sponsors it</span></div>' +
       '<p><b>A signature cannot be taken back.</b> Once everyone signs, this ' +
       'can settle any time before the window closes. Signing is not paying: ' +

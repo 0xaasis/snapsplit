@@ -50,7 +50,7 @@ secret and kept private, and a cached signature or locked
 transaction is only adopted after it verifies against this deal's
 buyers, shares, merchant and canonical hash.
 
-## Proof first
+## Proof
 
 ### 25 Dec 2026, the demo run
 
@@ -111,10 +111,22 @@ are also 26 Dec, listed with the hashes.
   10010 XLM. The link and callback are proven with a real signed XDR.
   A real mobile wallet scan is not tested yet, and is not claimed:
   [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635)
-- First proof, 21 Dec, before the app existed:
+- Earliest proof, 21 Dec, before the app existed:
   `0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9`
   (record in `docs/first-proof/result.json`, script in
   `docs/first-proof/proof.py`)
+
+| Proof | Date | Result | Transaction |
+| --- | --- | --- | --- |
+| Atomic group payment | 21 Dec 2026 | 10 + 10 + 10 settled | [0fc17e95...](https://stellar.expert/explorer/testnet/tx/0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9) |
+| Settled XLM deal | 25 Dec 2026 | Merchant 10000 to 10030 | [058702b8...](https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243) |
+| Refused deal | 25 Dec 2026 | op_underfunded, balances unchanged | [9d87434d...](https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d) |
+| USDC deal | 25 Dec 2026 | Merchant 0 to 30 USDC | [04439d21...](https://stellar.expert/explorer/testnet/tx/04439d218b159d30868d0bb4d2f614e166fd2cb4356f27fe9c25bf853889b10b) |
+| Path payment deal | 25 Dec 2026 | Buyers pay XLM, merchant exact USDC | [095aec68...](https://stellar.expert/explorer/testnet/tx/095aec68419eb384b2ec583732fcb3e4392c34a43be6627505ff5f0395ef1e13) |
+| Open-slot deal | 25 Dec 2026 | Claimed from link, locked, settled | [2839f46a...](https://stellar.expert/explorer/testnet/tx/2839f46afa2cb70b55671c67ef9b06c7d9322e292a1752c79d9ddf6ca6ecb777) |
+| Varial popup deal | 26 Dec 2026 | Real extension connect and sign | [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5) |
+| Fee-bump deal | 26 Dec 2026 | Fee escalation shape, inner unchanged | [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc) |
+| SEP-7 callback deal | 26 Dec 2026 | Signed XDR posted to callback, settled | [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635) |
 
 Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
@@ -309,7 +321,7 @@ USDC: group tickets, limited drops, a table or a trip paid by the
 group at the point of sale. It is not a bill splitting app for
 friends after dinner.
 
-Built inside the hackathon window: first proof transaction 21 Dec
+Built inside the hackathon window: proof transaction 21 Dec
 2026, app, hosted demo and every proof above landed by 26 Dec 2026.
 The git history shows the same dates.
 
@@ -341,7 +353,7 @@ cancel bumping the coordinator sequence so a stale link cannot
 lock, the last signature surviving a settlement outage, and fee
 escalation on tx_insufficient_fee with the inner deal unchanged.
 
-## Honest limits
+## Known limits
 
 - Testnet only. No mainnet, no real money, and the code refuses to be
   pointed anywhere else without changes.
