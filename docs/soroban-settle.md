@@ -90,5 +90,9 @@ stellar CLI 30.1.0. Wasm sha256:
   so it cannot be replayed, but `is_settled` would need a restore.
 - Simulation catches failures before signing, but balances can change
   between simulation and submission. That is safe: the call just fails.
-- Buyers pay in one token per deal. Contract (C...) buyer addresses are
-  accepted by the contract but not tested.
+- Buyers pay in one token per deal. Contract (C...) smart wallet
+  buyers are accepted and proven on testnet with a simulated
+  passkey (not a real device): see `docs/smart-account-buyer.md`.
+  Submit re-simulates in enforce mode after signing, because
+  recording simulation never runs a smart wallet's `__check_auth`
+  and its footprint would miss the wallet's signer storage.

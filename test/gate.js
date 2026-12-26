@@ -159,9 +159,12 @@ async function main() {
   const contractRes = await mkDeal({ buyers: [
     { address: contractAddr, share: '5' }, { address: buyers[1].publicKey(), share: '5' }] });
   const fakeUsdc = await mkDeal({ asset: { code: 'USDC', issuer: outsider.publicKey() } });
-  record('B3', 'duplicate / merchant-as-buyer / bad checksum / muxed / contract / fake USDC issuer rejected',
-    [dupBuyer, merchBuyer, badAddr, muxedRes, contractRes, fakeUsdc].every(x => x.status === 400),
-    [dupBuyer, merchBuyer, badAddr, muxedRes, contractRes, fakeUsdc].map(x => x.status).join(',') +
+  record('B3', 'duplicate / merchant-as-buyer / bad checksum / muxed / fake USDC rejected, contract buyer accepted Soroban-only',
+    [dupBuyer, merchBuyer, badAddr, muxedRes, fakeUsdc].every(x => x.status === 400) &&
+      contractRes.status === 201 && contractRes.data.sorobanOnly === true &&
+      !contractRes.data.unsignedXdr,
+    [dupBuyer, merchBuyer, badAddr, muxedRes, fakeUsdc].map(x => x.status).join(',') +
+    ' contract: ' + contractRes.status + ' sorobanOnly ' + contractRes.data.sorobanOnly +
     ' fakeUSDC: ' + fakeUsdc.data.error);
 
   // Finish deal 1, then C5 double-submit checks.
@@ -872,12 +875,36 @@ async function main() {
     ticket: s4Prep.data.ticket, signedEntries: [s4Signed[0], s4Signed[0]] });
   const s4 = await api('/api/soroban/submit', {
     ticket: s4Prep.data.ticket, signedEntries: s4Signed });
-  record('S4', 'soroban mode: prepare, tamper and missing refused, one call settles',
+  // Smart wallet buyer: the proven C wallet prepares fine next to a
+  // G buyer, submit refuses while its entry is missing, and a muxed
+  // buyer is refused outright. Simulated passkey proof is in
+  // docs/smart-account-buyer.md, not claimed as a real device.
+  const smartWallet = 'CAB634LCQX7YUD4N366YBQWXZX4YSIE42OPZOIMRL5UHC3HTDFJGPXVM';
+  const s4Smart = await api('/api/soroban/prepare', {
+    merchant: merchant.publicKey(), asset: { code: 'XLM' },
+    buyers: [{ address: buyers[0].publicKey(), share: '1' },
+      { address: smartWallet, share: '1' }],
+  });
+  const s4SmartSigned = settleLib.authEntryToXdr(
+    await settleLib.signAuthEntryWithKeypair(
+      settleLib.authEntryFromXdr(s4Smart.data.entries[buyers[0].publicKey()]),
+      buyers[0], s4Smart.data.expiresLedger));
+  const s4SmartMissing = await api('/api/soroban/submit', {
+    ticket: s4Smart.data.ticket, signedEntries: [s4SmartSigned] });
+  const s4Muxed = await api('/api/soroban/prepare', {
+    merchant: merchant.publicKey(), asset: { code: 'XLM' },
+    buyers: [{ address: muxed, share: '1' },
+      { address: buyers[1].publicKey(), share: '1' }],
+  });
+  record('S4', 'soroban mode: prepare, tamper and missing refused, one call settles, smart wallet buyer prepares, muxed refused',
     s4Prep.status === 200 && s4Tamper.status === 400 &&
       s4Missing.status === 409 && s4Wrong.status === 409 &&
-      s4.status === 200 && s4.data.status === 'SUCCESS',
+      s4.status === 200 && s4.data.status === 'SUCCESS' &&
+      s4Smart.status === 200 && Boolean(s4Smart.data.entries[smartWallet]) &&
+      s4SmartMissing.status === 409 && s4Muxed.status === 400,
     `prep ${s4Prep.status}, tamper ${s4Tamper.status}, missing ${s4Missing.status}, ` +
-    `dup ${s4Wrong.status}, settle ${s4.data.status} ${s4.data.hash}`);
+    `dup ${s4Wrong.status}, settle ${s4.data.status} ${s4.data.hash}, ` +
+    `smart prep ${s4Smart.status}, smart missing ${s4SmartMissing.status}, muxed ${s4Muxed.status}`);
 
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));

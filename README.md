@@ -60,14 +60,14 @@ Same run is recorded in `demo-result.json`. Demo buyers sign
 programmatically through the real API. Paste-XDR signing is proven
 the same way.
 
-### 26 Dec 2026, real wallet, sponsored fee, SEP-7 callback
+### 26 Dec 2026, real wallet, fee-bump, SEP-7 callback
 
 The Varial extension popup flow was tested end to end with the real
 Varial Wallet extension (5.54.0) on the hosted demo: connect popup,
 sign popup, signature merged, deal settled. That test caught a real
 bug first, the SDK methods live on its default export and the page
 was calling them on the module. Fixed, redeployed, then proven
-below. The sponsored fee-bump submit and the SEP-7 callback proof
+below. The fee-bump submit and the SEP-7 callback proof
 are also 26 Dec, listed with the hashes.
 
 - Settled XLM deal, 10 + 10 + 10, merchant 10000 to 10030:
@@ -97,7 +97,7 @@ are also 26 Dec, listed with the hashes.
   buyer 2 signed through the API, merchant 10000 to 10010 XLM,
   both buyers 10000 to 9995:
   [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5)
-- Sponsored fee deal, 26 Dec 2026. Buyers never paid the network fee
+- Fee-bump deal, 26 Dec 2026. Buyers never paid the network fee
   in SnapSplit, the coordinator is the transaction source. The signed
   deal was wrapped in a fee-bump envelope with the coordinator as fee
   source, which adds the useful part: the fee can be raised on the
@@ -129,6 +129,7 @@ are also 26 Dec, listed with the hashes.
 | Fee-bump deal | 26 Dec 2026 | Fee escalation shape, inner unchanged | [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc) |
 | SEP-7 callback deal | 26 Dec 2026 | Signed XDR posted to callback, settled | [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635) |
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
+| Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 
 Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
@@ -222,7 +223,7 @@ flowchart LR
   merchant trustline and limit headroom for the full total,
   coordinator sequence and expiry, at creation and again right before
   submit. Problems are written as who has to do what.
-- Submit retries resend the same sponsored envelope, never a rebuilt
+- Submit retries resend the same fee-bump envelope, never a rebuilt
   one, so a timeout cannot double-pay.
 - The merchant admin token can cancel: bumping the coordinator
   sequence on chain kills every collected signature at once, and
@@ -240,14 +241,14 @@ The coordinator sponsors the network fee, and buyers never paid it
 in the first place: the coordinator is the transaction source, each
 buyer is only the source of their own payment operation. At submit
 time the signed deal is wrapped in a fee-bump envelope with the
-coordinator as fee source, the sponsored transaction shape from the
+coordinator as fee source, the fee-bump shape from the
 hackathon ideas page, wired into the real submit path. The real
 benefit of the wrap is fee escalation without re-signing: if the
 network answers tx_insufficient_fee, the coordinator raises the fee
 on the wrapper alone and resubmits, every collected signature stays
 valid, and the inner deal does not change by one byte. That path is
 covered by a gate test.
-On a failed submit that small sponsored fee is the only money that
+On a failed submit that small coordinator fee is the only money that
 moves. In
 this version the coordinator is subsidised by whoever runs the
 server, and no product fee is taken. The honest design for charging
@@ -280,7 +281,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, sponsored network fees, and 49 attack tests against the
+persistent deals across restarts, fee escalation without re-signing, and 49 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -330,7 +331,8 @@ The git history shows the same dates.
 ## Tests
 
 ```
-npm test
+npm run check   # syntax check every shipped script, no network
+npm test        # gate tests against live testnet
 ```
 
 49 gate attack tests against the real API on testnet, fresh accounts
@@ -347,8 +349,7 @@ be a clean 400, rate limits on every action, restart persistence,
 multisig pre-flight, a settling path payment deal, open spots
 locking and settling with no addresses upfront, spot release, stale
 claim expiry, join-window expiry, cancel racing a submit, Varial
-page wiring, a filling deal surviving a restart, the sponsored
-fee-bump submit wrapping the exact signed deal, the SEP-7 callback
+page wiring, a filling deal surviving a restart, the fee-bump submit wrapping the exact signed deal, the SEP-7 callback
 merging a form-posted signed XDR and refusing foreign signatures,
 page wiring for the proof strip and merchant history, a filling
 cancel bumping the coordinator sequence so a stale link cannot
@@ -394,11 +395,17 @@ escalation on tx_insufficient_fee with the inner deal unchanged.
   and communities already taking USDC, not for every shopper on
   day one.
 - Merchant and buyer addresses are plain G accounts in this version.
-  Muxed (M) merchant addresses, which some exchanges and payment
-  services hand out, are refused with a plain message instead of
-  being half-supported. Supporting them properly means resolving the
-  base account for balance and trustline checks while paying the
-  muxed destination, and that is roadmap, not a claim.
+  Muxed (M) addresses, which some exchanges and payment services hand
+  out, and contract (C) smart wallet addresses are refused with a
+  plain message instead of being half-supported. A C address cannot
+  be the source of a classic payment op or sign the classic envelope,
+  so smart wallet buyers cannot use the classic flow. A deal with a
+  C buyer is flagged Soroban-only and settles through Soroban mode
+  instead, where C buyers are accepted and proven on testnet with a
+  simulated passkey (not a real phone or browser passkey, see
+  `docs/smart-account-buyer.md`). Supporting muxed
+  properly means resolving the base account for balance and trustline
+  checks while paying the muxed destination. Roadmap, not a claim.
 
 ## Roadmap
 
@@ -509,8 +516,16 @@ stellar CLI 30.1.0. Wasm sha256:
   so it cannot be replayed, but `is_settled` would need a restore.
 - Simulation catches failures before signing, but balances can change
   between simulation and submission. That is safe: the call just fails.
-- Buyers pay in one token per deal. Contract (C...) buyer addresses are
-  accepted by the contract but not tested.
+- Buyers pay in one token per deal. Contract (C...) smart wallet
+  buyers are accepted in Soroban mode and proven on testnet:
+  2 normal buyers plus 1 smart wallet buyer paid a merchant 50 XLM
+  in one call,
+  [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee).
+  That signature was a simulated passkey, a passkey-format key made
+  on a computer, not a real phone or browser passkey. Submit
+  re-simulates in enforce mode so the smart wallet authorization
+  and its signer storage are covered. Detail and rerun script:
+  `docs/smart-account-buyer.md`, `node scripts/smart-buyer-demo.js`.
 
 Demo video script: [docs/demo-script.md](docs/demo-script.md).
 
