@@ -38,7 +38,7 @@ stellar contract build     # writes target/wasm32v1-none/release/snapsplit_settl
 Needs Rust 1.91 or newer and the `wasm32v1-none` target. Built with
 stellar CLI 30.1.0. Wasm sha256:
 `23e3555590559ee0f4e9ad27901d93c5086785ca8382ad4fa6fd12fc833ad3ea`
-(a copy is in `contracts/snapsplit-settle/wasm/`).
+
 
 ### Testnet proof
 

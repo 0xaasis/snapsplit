@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-26T19:23:53.050Z",
+  "runAt": "2026-12-26T21:02:58.550Z",
   "results": [
     {
       "id": "A1",
@@ -83,7 +83,7 @@
       "id": "C5",
       "name": "settled envelope resubmitted + fee-bumped copy apply zero extra times",
       "result": "PASS",
-      "evidence": "hash 08746a6872019fca0c1a087507bf74fbd29c029b7ef32934cd560bd9447bf0c0, resubmit horizon returned the already-applied result, fee-bump Invalid TransactionEnvelope: TransactionEnvelope.envelopeTypeTxFeeBump.feeBump.tx.innerTx.envelopeTypeTx.v1.tx.sourceAccount: missing struct field, merchant +30"
+      "evidence": "hash e3b781a044acce769381f5ac00fc5530c522264aa326e58bd5ba8ec0092f25b7, resubmit horizon returned the already-applied result, fee-bump Invalid TransactionEnvelope: TransactionEnvelope.envelopeTypeTxFeeBump.feeBump.tx.innerTx.envelopeTypeTx.v1.tx.sourceAccount: missing struct field, merchant +30"
     },
     {
       "id": "D2a",
@@ -95,7 +95,7 @@
       "id": "C1",
       "name": "sign-then-spend caught by pre-flight, no submit",
       "result": "PASS",
-      "evidence": "blocked: Buyer 1 (GDNHHW...VMAZ) does not have enough XLM yet. They need 9980 XLM available on top of the small account reserve. Top up that wallet, then check again."
+      "evidence": "blocked: Buyer 1 (GBTLIC...BN4M) does not have enough XLM yet. They need 9980 XLM available on top of the small account reserve. Top up that wallet, then check again."
     },
     {
       "id": "C2",
@@ -107,13 +107,13 @@
       "id": "C3",
       "name": "missing merchant trustline blocks submit with reason",
       "result": "PASS",
-      "evidence": "The merchant has no USDC trustline for this issuer yet. The merchant needs to add that trustline in their wallet, then check again. Buyer 1 (GDNHHW...VMAZ) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 2 (GDGJYB...V2N5) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 3 (GAZJAX...Y4QF) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again."
+      "evidence": "The merchant has no USDC trustline for this issuer yet. The merchant needs to add that trustline in their wallet, then check again. Buyer 1 (GBTLIC...BN4M) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 2 (GB53FR...6UQR) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again. Buyer 3 (GCZPGI...G5VJ) has no USDC trustline for this issuer yet. That buyer needs to add the trustline in their wallet, then check again."
     },
     {
       "id": "C4",
       "name": "never-completed deal expires, nobody charged, coordinator sequence untouched",
       "result": "PASS",
-      "evidence": "status expired, coordinator seq 27736155768225792 -> 27736155768225792"
+      "evidence": "status expired, coordinator seq 27741232419569664 -> 27741232419569664"
     },
     {
       "id": "D2b",
@@ -137,7 +137,7 @@
       "id": "E2",
       "name": "draining one coordinator leaves other deals untouched",
       "result": "PASS",
-      "evidence": "deal2 settled db33cacbdd95104f70ff82f43ab8e430c0e31d59015fec39628c1e80e8c72964"
+      "evidence": "deal2 settled 1f14c46abb61de02888d2ccd57217f460c1c0ce1dbcfd70f531b0fa78efd7e5f"
     },
     {
       "id": "D1",
@@ -167,7 +167,7 @@
       "id": "E3",
       "name": "Horizon timeouts retry the same envelope, settles once",
       "result": "PASS",
-      "evidence": "attempts 3, status settled, hash b0206862111c4933a1867ca130a1801fb521cf522664d6ff64c02d76e644b3e6"
+      "evidence": "attempts 3, status settled, hash 3bb186b3f7d53a7be69323129ff80ead9ce2095f40cce23b3f8e0836462a5e5a"
     },
     {
       "id": "F1",
@@ -197,25 +197,25 @@
       "id": "F5",
       "name": "open deal survives restart with title and signatures, then settles",
       "result": "PASS",
-      "evidence": "after restart signed 1, final settled c641794b6105ea3fec19de78f08f3a89c47780957bc986bd460ae8ac4c39e30b"
+      "evidence": "after restart signed 1, final settled 393ab28e0040b68705d6ee4b607eb0a103006f1f34e7095f835585b7cb72fc85"
     },
     {
       "id": "F6",
       "name": "multisig threshold above master weight flagged in pre-flight",
       "result": "PASS",
-      "evidence": "Buyer 1 (GCRXC7...6XIX) wallet needs more than one signature to pay (multisig threshold 2, this key has weight 1). SnapSplit v1 works with single-signer wallets, so this buyer cannot join as set up."
+      "evidence": "Buyer 1 (GAPYQ5...JWM3) wallet needs more than one signature to pay (multisig threshold 2, this key has weight 1). SnapSplit v1 works with single-signer wallets, so this buyer cannot join as set up."
     },
     {
       "id": "F7",
       "name": "path deal settles: buyers pay XLM, merchant gets exact 5 USDC",
       "result": "PASS",
-      "evidence": "settled ebec03884dbda7881ac55e94e142cb8e9a8c3361090a1f1221895a0d408fed30, merchant USDC +5"
+      "evidence": "settled 97bf389a7c72a5fa087f1e2e795cf105443dbb1404ba127c052f74091eb9195f, merchant USDC +5"
     },
     {
       "id": "G1",
       "name": "open spots: no addresses upfront, locks when full, settles via paste-XDR",
       "result": "PASS",
-      "evidence": "filling->open->settled 1d1108d09896b9263425c6a303ebd6f42e5bd391dbf7461f70855ead8324b470, early sign 409, dup join 409, late join 409"
+      "evidence": "filling->open->settled 46befdaa03b22e2034dc82a8e81646196dc8b5cef9b6b0348a9c748ad1c74b0f, early sign 409, dup join 409, late join 409"
     },
     {
       "id": "G2",
@@ -233,7 +233,7 @@
       "id": "G4",
       "name": "cancel during submit is refused, settled state stands",
       "result": "PASS",
-      "evidence": "cancel 409, final settled 4ce96268def22d0b8133a1dd5e1ce02724bc40986bc3ebaa209c5c43d406a221"
+      "evidence": "cancel 409, final settled a77c5f0fe18cac59b5868919e87ad8614d37cdd43b47dda4c901ea6c4df30d54"
     },
     {
       "id": "G5",
@@ -245,19 +245,19 @@
       "id": "G6",
       "name": "filling open deal survives restart, then locks and settles",
       "result": "PASS",
-      "evidence": "after restart filling 1 claimed, final settled 619a83aee5d7fe54eee011895af3cccb19d3d128055cd442262665941856aef6"
+      "evidence": "after restart filling 1 claimed, final settled 326cf78d341ca7092d335f5de44b69eda6aa22c8be3cdf78e4f9c1b6436d4f8a"
     },
     {
       "id": "G7",
       "name": "sponsored fee: fee-bump wrap, coordinator is fee source, inner deal unchanged",
       "result": "PASS",
-      "evidence": "feeSource GAOTQK, outer fee 3000, inner ops 2, hash 619a83aee5d7fe54eee011895af3cccb19d3d128055cd442262665941856aef6"
+      "evidence": "feeSource GB35JA, outer fee 3000, inner ops 2, hash 326cf78d341ca7092d335f5de44b69eda6aa22c8be3cdf78e4f9c1b6436d4f8a"
     },
     {
       "id": "H1",
       "name": "SEP-7 callback: form POST merges, last signature settles",
       "result": "PASS",
-      "evidence": "form 200 signed 1, final settled 0243d94ccd720d21de99ab147d725e66284e5c454e5678855bf247d65be313c9"
+      "evidence": "form 200 signed 1, final settled 2d52bb7351b51d6da32200c969a9de607a57d931af992eccf0925976f5484c3a"
     },
     {
       "id": "H2",
@@ -275,25 +275,25 @@
       "id": "S1",
       "name": "filling cancel bumps coordinator sequence, stale copy cannot lock",
       "result": "PASS",
-      "evidence": "sequence 27736318976983040 -> 27736318976983042, stale lock cancelled"
+      "evidence": "sequence 27741421398130688 -> 27741421398130690, stale lock cancelled"
     },
     {
       "id": "S2",
       "name": "last signature survives a settlement outage, retry settles",
       "result": "PASS",
-      "evidence": "sign 200 blocked signed 2, retry settled d59e6c9be2b5aa31a376909a5bdb2f3c42c6e85e04f708a7f207058e8a9e7c32"
+      "evidence": "sign 200 blocked signed 2, retry settled 3273258cdf69f916ed0c2fb24c2239a9f5e8f4e1d6bf149bb166be3ed9af0117"
     },
     {
       "id": "S3",
       "name": "insufficient fee escalates fee-bump, inner deal unchanged, settles",
       "result": "PASS",
-      "evidence": "attempts 2, outer fee 30000, hash f29018789c1912c27ba6512b04f080081f71ab309f4c30d8c479f17ea684f30f"
+      "evidence": "attempts 2, outer fee 30000, hash 4d8f9584d0642a4d78b58e356545322bbc052449ab514f2cbc50df448997eb05"
     },
     {
       "id": "S4",
       "name": "soroban mode: prepare, tamper and missing refused, one call settles, smart wallet buyer prepares, muxed refused",
       "result": "PASS",
-      "evidence": "prep 200, tamper 400, missing 409, dup 409, settle SUCCESS 65372f18808ec73794cfebcec25e80bb973b41874afa6d7d02ceae091d8b03a9, smart prep 200, smart missing 409, muxed 400"
+      "evidence": "prep 200, tamper 400, missing 409, dup 409, settle SUCCESS 86af913f9733e21ee27274480aa176f484f8e6fab6f605dd264f1d90805a9ced, smart prep 200, smart missing 409, muxed 400"
     }
   ]
 }

@@ -326,7 +326,8 @@ group at the point of sale. It is not a bill splitting app for
 friends after dinner.
 
 Built inside the hackathon window: proof transaction 21 Dec
-2026, app, hosted demo and every proof above landed by 26 Dec 2026.
+2026, app and hosted demo landed by 26 Dec 2026, and the Soroban
+mode proofs above landed 26 to 27 Dec 2026.
 The git history shows the same dates.
 
 ## Tests
@@ -337,8 +338,8 @@ npm test        # gate tests against live testnet
 ```
 
 49 gate attack tests against the real API on testnet, fresh accounts
-each run, results in `test-results.json`. Last run 26 Dec 2026:
-48 pass, 0 fail. Covered: tampered amount/destination/extra op,
+each run, results in `test-results.json`. Last run 27 Dec 2026:
+49 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -463,8 +464,7 @@ stellar contract build     # writes target/wasm32v1-none/release/snapsplit_settl
 
 Needs Rust 1.91 or newer and the `wasm32v1-none` target. Built with
 stellar CLI 30.1.0. Wasm sha256:
-`23e3555590559ee0f4e9ad27901d93c5086785ca8382ad4fa6fd12fc833ad3ea`
-(a copy is in `contracts/snapsplit-settle/wasm/`).
+`23e3555590559ee0f4e9ad27901d93c5086785ca8382ad4fa6fd12fc833ad3ea`.
 
 ### Testnet proof
 
@@ -494,7 +494,7 @@ stellar CLI 30.1.0. Wasm sha256:
 
 - Wallet signing is tested with the real Varial extension (5.54.0),
   27 Dec 2026. Buyer 1 connected and confirmed the auth-entry popup
-  (`docs/varial-soroban-popup.png`), buyer 2 signed with a local key,
+  buyer 2 signed with a local key,
   and the one contract call settled, merchant 10000 to 10010 XLM:
   [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b)
   That test caught a real bug first: wallets sign the authorization

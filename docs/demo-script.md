@@ -1,86 +1,80 @@
 # 90 second demo video script
 
-One take, screen recording, no slides. Terminal on the left, browser on
-the right. Speak plain, show the hashes, do not rush the fail scene.
+The shipped video (`docs/snapsplit-demo-90s.mp4`, 90.5s, 1280x720) is
+built from the real UI screenshots in this folder plus proof cards,
+with a spoken voiceover and captions on screen. Rebuild it with
+`scripts/build-demo-video.py` (needs ffmpeg, Pillow and edge-tts).
+The lines below are exactly what the voice says.
 
-## 0:00 to 0:10, the problem
+## Scene 1, the problem
 
-"This is SnapSplit. A group wants to pay a merchant together. Normally
-one person fronts the whole amount and chases everyone else. Here,
-nobody pays unless everybody pays."
+"This is SnapSplit. A group pays a merchant together, and nobody pays
+unless everybody pays."
 
-Show: the create page, title filled in, open spots mode, three spots
-at 10 XLM each. The merchant pastes no buyer addresses.
+Show: home page. Caption: "Nobody pays unless everybody pays."
 
-## 0:10 to 0:35, scene 1, it settles
+## Scene 2, one link, open spots
 
-Create the deal. Copy the group link. Open it as buyer 1 and claim a
-spot. Claim the other two spots. Point at the deal locking when the
-group fills.
+"The merchant shares one link. No buyer addresses up front. Each buyer
+claims a spot, the deal locks, then everyone signs."
 
-"The merchant never collected addresses. Each buyer claims a spot
-from the link. When the group is full the deal locks, and only then
-does anyone sign. Signing is not paying. The money only moves if the
-whole group settles."
+## Scene 3, signing is not paying
 
-Sign as buyer 1 and buyer 2. Point at "2 of 3 signed, merchant still
-has nothing." Sign as buyer 3.
+"Signing is not paying. Two of three signed, merchant still has
+nothing. Money moves only when the whole group settles."
 
-"Third signature lands, one transaction settles. Merchant went from
-10000 to 10030. One hash, here it is on the explorer."
+## Scene 4, it settles
 
-Click the explorer link. Show the three payment operations.
+"Third signature lands. One transaction, three payments, merchant up
+thirty XLM, to ten thousand thirty. The hash is on the explorer."
 
-## 0:35 to 0:55, scene 2, it refuses
+Caption carries the success tx `058702b8...3243`.
 
-"This is the part that matters. Same group, but one buyer is a few XLM
-short of their share."
+## Scene 5, it refuses
 
-Show the blocked deal and the plain reason on the page. Then the raw
-submit in the terminal, `npm run demo` scene 2, or a prepared terminal
-with the result.
+"The fail case: one buyer is short, so the network refuses
+everything. Balances unchanged. Only the coordinator paid a tiny fee."
 
-"Pre-flight stops it before any fee is spent. And if you skip the
-check and submit raw, the network refuses the whole transaction.
-Merchant balance unchanged, buyer balances unchanged. Only the
-coordinator paid a fee of 0.00003 XLM. That fee is the honest cost of
-a failed group payment, and buyers never pay it."
+Proof card: `tx_failed` / `op_underfunded`, merchant and buyer
+balances unchanged, coordinator fee 0.00003 XLM, fail tx
+`9d87434d...4d14d`. Buyers never pay the fee.
 
-## 0:55 to 1:05, scene 3 and 4, USDC and path payments
+## Scene 6, USDC, path payments, phone signing
 
-"Same deal in USDC settles the same way. And buyers do not all need
-to hold USDC. In a path deal they pay XLM, capped at a number they see
-before signing, and the merchant receives the exact USDC amount.
-Still one transaction, still all or nothing."
+"USDC works too, with capped path payments. Phone wallets sign over
+SEP-7: callback proven, real phone scan not tested yet."
 
-Show the path deal page with "pay up to" per buyer, then the settled
-hash.
+The SEP-7 callback is proven with a real signed XDR on testnet. A
+real mobile wallet scan is not tested yet, and the caption says so.
 
-## 1:05 to 1:15, sponsored fee and SEP-7
+## Scene 7, second mode: Soroban
 
-Show the fee line on the deal page, then the SEP-7 QR details.
+"Second mode: Soroban. Each buyer signs only their own entry. One
+contract call pays the merchant, and never holds the money."
 
-"Buyers never paid the network fee, the coordinator is the
-transaction source. The fee-bump wrap means the fee can rise
-without asking anyone to re-sign. And a phone wallet can sign over
-SEP-7: the wallet posts the signed transaction back to our callback.
-That callback is proven with a real signed XDR on testnet. A real
-mobile wallet scan is not tested yet, and we say so."
+Show: Varial "Confirm Authorizations" popup (settle + transfer).
 
-## 1:15 to 1:30, close
+## Scene 8, smart wallet buyer
 
-"No escrow, no pool, no contract. Stellar atomic transactions are the
-contract. 48 attack tests against the real API, `npm test`. Fresh
-proof every run, `npm run demo`. Testnet only, and the README says
-exactly what is not proven yet."
+"Smart wallets work there too. A C address paid its share on testnet,
+with a simulated passkey, not a real device one yet."
 
-End on the README proof section with the explorer links.
+Proof card: smart wallet `CAB634LC...JGPXVM`, 10 + 25 + 15 = 50 XLM
+in one settle call, tx `e0c89ac9...c5bee`. The passkey was simulated
+on a computer, not a real device passkey. See
+`docs/smart-account-buyer.md`.
 
-## Recording notes
+## Scene 9, close
 
-- Run `npm run demo` once before recording so friendbot accounts and
-  the USDC scene are warm in your head, then record with fresh runs.
-- Zoom the browser to 125 percent. The share number and the signed
-  count must be readable without pausing.
-- If a scene stalls on the network, keep talking about the fail scene.
-  Do not cut the coordinator fee line, judges check for it.
+"Classic flow needs no contract. No escrow, no pool. Forty-nine
+attack tests, fresh proof every run. Testnet only."
+
+The classic flow needs no contract; Soroban is an optional second
+mode with the same all-or-nothing rule. 49/49 attack tests against
+the real API, `npm test`. Fresh proof every run, `npm run demo`.
+
+## Audio check
+
+The voiceover is a real spoken track, not silence. Verified with
+ffmpeg `volumedetect` on the shipped file: mean volume -17.8 dB,
+max volume -1.5 dB. Numbers are also in `docs/demo-video-result.json`.

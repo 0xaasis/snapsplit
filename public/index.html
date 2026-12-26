@@ -1540,9 +1540,12 @@ function renderSignArea() {
   // settle: one contract call, each buyer signs only their own auth
   // entry, money moves buyer to merchant and the contract holds
   // nothing. Classic stays the default above.
-  if (deal.unsignedXdr && deal.buyers.every(b => b.address)) {
-    html += '<details id="sorobanDetails"' + (sorobanPrep ? ' open' : '') +
-      '><summary>Soroban mode: settle in one contract call instead</summary>' +
+  if ((deal.unsignedXdr || deal.sorobanOnly) &&
+      deal.buyers.every(b => b.address)) {
+    html += '<details id="sorobanDetails"' +
+      ((sorobanPrep || deal.sorobanOnly) ? ' open' : '') +
+      '><summary>Soroban mode: settle in one contract call' +
+      (deal.sorobanOnly ? '' : ' instead') + '</summary>' +
       '<p>Same group, same shares. Each buyer signs only their own ' +
       'authorization entry with signAuthEntry, then one contract call ' +
       'pays the merchant. If anyone has not signed or cannot pay, the ' +
@@ -1558,8 +1561,11 @@ function renderSignArea() {
         '<p class="hint">Prepares the contract call for this exact group ' +
         'and checks it can settle before anyone signs. Wallet auth-entry ' +
         'signing is wired through Varial, and a signed entry can also be ' +
-        'pasted below. Phone signing stays on the classic SEP-7 route ' +
-        'above: the WalletConnect module cannot sign auth entries.</p>';
+        'pasted below. ' + (deal.sorobanOnly
+          ? 'A smart wallet buyer cannot sign a classic payment, so ' +
+            'this deal settles here in Soroban mode.'
+          : 'Phone signing stays on the classic SEP-7 route above: ' +
+            'the WalletConnect module cannot sign auth entries.') + '</p>';
     } else {
       const done = deal.buyers.filter(b => sorobanSigned[b.address]).length;
       html += '<p><b>' + done + ' of ' + deal.buyerCount +
