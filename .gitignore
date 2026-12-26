@@ -3,3 +3,4 @@ data/
 dist-pages/
 dist-bundle/
 .wrangler/
+.varial-test/

@@ -1022,8 +1022,10 @@ async function postAction(action, body, btn, busyText) {
 
 async function varial() {
   // Loaded on demand so the page itself stays a plain static file.
-  // Pinned to an exact version, no floating range.
-  return import('https://esm.sh/@stellar/varial-sdk@7.0.0');
+  // Pinned to an exact version, no floating range. The SDK puts its
+  // methods on the default export, not on the module namespace.
+  const mod = await import('https://esm.sh/@stellar/varial-sdk@7.0.0');
+  return mod.default || mod;
 }
 
 function walletError(result, fallback) {

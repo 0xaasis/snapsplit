@@ -43,8 +43,12 @@ is already used on chain.
 Testnet, 25 Dec 2026, one run of `npm run demo` through the real API
 and group link flow. Same run is recorded in `demo-result.json`.
 Demo buyers sign programmatically through the real API. Paste-XDR
-signing is proven the same way. The Varial extension popup flow is
-wired in the page but not yet manually tested end to end.
+signing is proven the same way. The Varial extension popup flow was
+tested end to end on 26 Dec 2026 with the real Varial Wallet
+extension (5.54.0) on the hosted demo: connect popup, sign popup,
+signature merged, deal settled. That test caught a real bug first,
+the SDK methods live on its default export and the page was calling
+them on the module. Fixed, redeployed, then proven below.
 
 - Settled XLM deal, 10 + 10 + 10, merchant 10000 to 10030:
   [058702b8...](https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243)
@@ -68,6 +72,11 @@ wired in the page but not yet manually tested end to end.
 - Same open-slot flow on the hosted demo at snapsplit.pages.dev,
   2 spots at 5 XLM, claimed from the link, signed, settled:
   [cfaca452...](https://stellar.expert/explorer/testnet/tx/cfaca4527d20315e4dae1c14d3d3ac7ac6846e431f9c30240d3c77f2c8761b5c)
+- Varial popup deal on the hosted demo, 26 Dec 2026. Buyer 1
+  connected and signed through the real Varial extension popups,
+  buyer 2 signed through the API, merchant 10000 to 10010 XLM,
+  both buyers 10000 to 9995:
+  [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5)
 - First proof, 21 Dec, before the app existed:
   `0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9`
   (record in `docs/first-proof/result.json`, script in

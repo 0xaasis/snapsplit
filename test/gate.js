@@ -632,17 +632,19 @@ async function main() {
     cancelDuringSubmit.status === 409 && r.data.status === 'settled',
     `cancel ${cancelDuringSubmit.status}, final ${r.data.status} ${r.data.resultHash}`);
 
-  // G5: Varial page wiring, checked as code. This is not an extension
-  // test: no browser popup runs here, and the README says so plainly.
+  // G5: Varial page wiring, checked as code. The popup itself was
+  // proven with the real extension on 26 Dec 2026 (README proof);
+  // that run caught the SDK default-export bug, so pin that too.
   const pageHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   record('G5', 'Varial wiring: pinned SDK, explicit passphrase and address, sign-only page',
     pageHtml.includes('@stellar/varial-sdk@7.0.0') &&
+      pageHtml.includes('mod.default || mod') &&
       pageHtml.includes('networkPassphrase: TESTNET, address: walletAddress') &&
       pageHtml.includes('isConnected') &&
       pageHtml.includes('signerAddress') &&
       pageHtml.includes('getNetworkDetails') &&
       !pageHtml.includes('submitTransaction'),
-    'static wiring check only, extension popup still needs a human test');
+    'static wiring check, popup proven live 26 Dec 2026, tx 2d5d5d89');
 
   // G6: a filling open deal survives a restart with its claimed spot,
   // then fills, locks and settles on the new server.
