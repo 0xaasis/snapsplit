@@ -131,6 +131,9 @@ are also 26 Dec, listed with the hashes.
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
 | Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 | Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
+| Relayer fee, classic | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.00003 | [bad27568...](https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3) |
+| Relayer fee, Soroban | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.0077062 | [f716379d...](https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae) |
+| x402-style agent deal, hosted | 27 Dec 2026 | Agent create 402, buyers approve by PAYMENT-SIGNATURE header, merchant 10000 to 10005, PAYMENT-RESPONSE receipt | [0e029fb1...](https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30) |
 
 Run all five scenes yourself, fresh testnet accounts every time.
 Needs Node 22.12 or newer.
@@ -248,7 +251,27 @@ benefit of the wrap is fee escalation without re-signing: if the
 network answers tx_insufficient_fee, the coordinator raises the fee
 on the wrapper alone and resubmits, every collected signature stays
 valid, and the inner deal does not change by one byte. That path is
-covered by a gate test.
+covered by a gate test. Soroban mode is the same shape: a separate
+coordinator is the transaction source and pays the network plus
+resource fee, buyers only sign auth entries for their own share, and
+the code refuses a buyer or merchant as the fee-paying source. The
+API says it plainly in both modes: `buyerNetworkFee: "0"` and
+`networkFeePayer` naming the coordinator account.
+
+Measured on testnet, 27 Dec 2026, fresh accounts, shares 3 + 4 XLM
+in both modes (`node scripts/relayer-fee-proof.js`, full numbers in
+`docs/relayer-fee-proof.json`):
+
+- Classic (the default): buyers 10000 to 9997 and 10000 to 9996,
+  exactly their shares, fee part 0. Merchant 10000 to 10007.
+  Coordinator 10000 to 9999.99997, the whole 0.00003 XLM
+  `fee_charged`:
+  [bad27568...](https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3)
+- Soroban: buyers 10000 to 9997 and 10000 to 9996, exactly their
+  shares, fee part 0. Merchant 10000 to 10007. Coordinator 10000 to
+  9999.9922938, the whole 0.0077062 XLM `fee_charged`:
+  [f716379d...](https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae)
+
 On a failed submit that small coordinator fee is the only money that
 moves. In
 this version the coordinator is subsidised by whoever runs the
@@ -282,7 +305,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, fee escalation without re-signing, and 49 attack tests against the
+persistent deals across restarts, fee escalation without re-signing, and 51 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -337,9 +360,9 @@ npm run check   # syntax check every shipped script, no network
 npm test        # gate tests against live testnet
 ```
 
-49 gate attack tests against the real API on testnet, fresh accounts
+51 gate attack tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 27 Dec 2026:
-49 pass, 0 fail. Covered: tampered amount/destination/extra op,
+51 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -356,7 +379,10 @@ merging a form-posted signed XDR and refusing foreign signatures,
 page wiring for the proof strip and merchant history, a filling
 cancel bumping the coordinator sequence so a stale link cannot
 lock, the last signature surviving a settlement outage, and fee
-escalation on tx_insufficient_fee with the inner deal unchanged.
+escalation on tx_insufficient_fee with the inner deal unchanged, and
+the x402-style agent deal: 402 with per-buyer accepts, wrong-wallet
+approval refused, accepts shrinking after the first approval, last
+approval settling with a PAYMENT-RESPONSE receipt.
 
 ## Known limits
 
@@ -424,6 +450,47 @@ escalation on tx_insufficient_fee with the inner deal unchanged.
   so phone signing stays on the classic SEP-7 route for now. The
   core stays classic atomic transactions.
 - Muxed merchant addresses, resolved properly for pre-flight checks.
+
+## x402-style agent deals (optional, next to the classic flow)
+
+An AI agent can run a group checkout over plain HTTP. It creates a
+named-buyer deal at `POST /api/agent/deals` and gets `402 Payment
+Required` with a `PAYMENT-REQUIRED` header: base64 JSON in the x402
+v2 shape, one `accepts[]` entry per buyer with scheme `exact`,
+network `stellar:testnet`, the exact share in stroops, the asset's
+token contract, `payTo` the merchant, and the signing window. The
+one envelope every buyer signs rides in the `snapsplitGroup`
+extension. Each buyer agent checks the entry naming them, signs
+that envelope with only their own key, and approves at
+`POST /api/agent/deals/<token>/approve` with a `PAYMENT-SIGNATURE`
+header carrying the signed XDR. While buyers are missing the
+answer stays 402 and `accepts` shrinks to the buyers still owed.
+The last approval settles the same atomic classic transaction and
+answers 200 with a `PAYMENT-RESPONSE` header: success, the settled
+transaction hash, network, the fee-paying coordinator as `payer`,
+and every buyer and share in the extension. Polling the deal after
+settlement answers the same 200 plus receipt. Approvals run the
+exact same hash and signer checks as the web page, so a changed
+amount or a foreign signature is refused and nothing merges.
+
+Honest scope: this is a group extension of the x402 shape, not the
+single-payer Stellar `exact` scheme a facilitator settles. In
+standard x402 paying any one `accepts[]` entry unlocks the
+resource. Here every entry must approve, because the merchant is
+only paid when the whole group pays, and the header says so
+(`allBuyersMustApprove`). The payload is a signed classic
+envelope, not a Soroban auth-entry transaction, and SnapSplit's
+server is the facilitator, so an off-the-shelf x402 client or
+facilitator cannot settle this deal. An agent that reads the
+header and follows the extension can. Agent deals name G-account
+buyers in one exact asset; open spots, path deals and smart
+wallet buyers keep their own lanes and are refused here. The
+classic flow is untouched, and an agent deal's `dealPath` opens
+on the same human deal page. Full flow and limits:
+`docs/x402-agent-deal.md`. Run it yourself with fresh testnet
+accounts: `npm run demo:x402`, or against the hosted demo with
+`BASE_URL=https://snapsplit.pages.dev npm run demo:x402`. The
+latest recorded run is in `docs/x402-agent-result.json`.
 
 ## Soroban settlement mode (optional, next to the classic flow)
 
