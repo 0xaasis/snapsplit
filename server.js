@@ -55,9 +55,9 @@ function createServer(options = {}) {
       // The page is one inline script plus the pinned Varial SDK from
       // esm.sh. Nothing else gets to load or frame it.
       'Content-Security-Policy':
-        "default-src 'none'; script-src 'unsafe-inline' https://esm.sh; " +
+        "default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
         "style-src 'unsafe-inline'; connect-src 'self' https://esm.sh; " +
-        "img-src 'self' data:; base-uri 'none'; form-action 'none'; " +
+        "img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; " +
         "frame-ancestors 'none'",
       'Cache-Control': 'no-store',
     });
@@ -74,7 +74,15 @@ function createServer(options = {}) {
       });
       req.on('end', () => {
         if (size > 16384) return reject(new DealError(413, 'request too large'));
-        try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}); }
+        const text = chunks.length ? Buffer.concat(chunks).toString('utf8') : '';
+        if (!text) return resolve({});
+        // SEP-7 wallets POST the signed XDR back as a form field.
+        // Everything else here speaks JSON. Accept both, same rules.
+        if ((req.headers['content-type'] || '').includes('application/x-www-form-urlencoded')) {
+          const form = new URLSearchParams(text);
+          return resolve({ xdr: form.get('xdr') || form.get('signedXdr') || '' });
+        }
+        try { resolve(JSON.parse(text)); }
         catch { reject(new DealError(400, 'body must be JSON')); }
       });
       req.on('error', reject);
@@ -99,6 +107,18 @@ function createServer(options = {}) {
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/deal')) {
         return send(res, 200, indexHtml, 'text/html; charset=utf-8');
       }
+      if (req.method === 'GET' && url.pathname === '/og.png') {
+        return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'og.png')), 'image/png');
+      }
+      if (req.method === 'GET' && url.pathname === '/qr.js') {
+        return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'qr.js'), 'utf8'),
+          'text/javascript; charset=utf-8');
+      }
+      if (req.method === 'GET' && url.pathname === '/snapsplit-demo-90s.mp4') {
+        const video = path.join(__dirname, 'docs', 'snapsplit-demo-90s.mp4');
+        if (fs.existsSync(video)) return send(res, 200, fs.readFileSync(video), 'video/mp4');
+        return send(res, 404, { error: 'not found' });
+      }
       if (req.method === 'GET' && url.pathname === '/health') {
         return send(res, 200, { ok: true, network: 'testnet' });
       }
@@ -113,7 +133,7 @@ function createServer(options = {}) {
           adminToken,
         });
       }
-      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock))?$/);
+      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock|sep7))?$/);
       if (match) {
         let tokenText;
         try { tokenText = decodeURIComponent(match[1]); }
@@ -137,6 +157,20 @@ function createServer(options = {}) {
           return send(res, 200, {
             ...store.publicView(deal),
             signedBy: buyer.address, duplicate,
+          });
+        }
+        if (req.method === 'POST' && action === 'sep7') {
+          // SEP-7 callback: a mobile wallet signed the deal XDR and
+          // POSTs it back here (form field xdr, or JSON). Same merge
+          // path as the paste box, same checks, nothing new trusted.
+          if (rateLimited(`sign:${ip}`, limits.signPerMinute, 60000)) {
+            return send(res, 429, { error: 'too many signature attempts, slow down' });
+          }
+          const body = bodyObject(await readBody(req));
+          const { buyer, duplicate } = await store.addSignature(deal, body.xdr || body.signedXdr);
+          return send(res, 200, {
+            ...store.publicView(deal),
+            signedBy: buyer.address, duplicate, via: 'sep7-callback',
           });
         }
         if (req.method === 'POST' && action === 'preflight') {

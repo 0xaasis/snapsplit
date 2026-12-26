@@ -4,3 +4,9 @@ dist-pages/
 dist-bundle/
 .wrangler/
 .varial-test/
+.env
+.env.*
+*.key
+*.pem
+*secret*
+credentials*

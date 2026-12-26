@@ -128,7 +128,8 @@ def deploy(acct):
         h, b64 = asset_hash(data, os.path.basename(ap))
         manifest[rel] = h
         ctype = ("application/javascript" if rel.endswith(".js")
-                 else "video/mp4" if rel.endswith(".mp4") else "text/html")
+                 else "video/mp4" if rel.endswith(".mp4")
+                 else "image/png" if rel.endswith(".png") else "text/html")
         assets.setdefault(h, {"value": b64, "contentType": ctype, "size": len(data)})
     status, body = call("GET", f"/accounts/{acct}/pages/projects/{PROJECT}/upload-token")
     jwt = (body.get("result") or {}).get("jwt")
@@ -159,7 +160,7 @@ def deploy(acct):
         inner_fields.append((fn, open(ap, "rb").read(), fn, "text/plain"))
     inner, inner_ctype = multipart(inner_fields)
     routes = json.dumps({"version": 1, "include": ["/*"],
-                         "exclude": ["/snapsplit-demo-90s.mp4"]})
+                         "exclude": ["/snapsplit-demo-90s.mp4", "/og.png", "/qr.js"]})
     fields = [("manifest", json.dumps(manifest), None, "application/json"),
               ("branch", "main", None, "text/plain"),
               ("_worker.bundle", inner, "_worker.bundle", inner_ctype),

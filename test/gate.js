@@ -29,7 +29,7 @@ async function main() {
   const merchant = Keypair.random();
   const buyers = [Keypair.random(), Keypair.random(), Keypair.random()];
   const outsider = Keypair.random();
-  const coordinators = Array.from({ length: 9 }, () => Keypair.random());
+  const coordinators = Array.from({ length: 14 }, () => Keypair.random());
   await Promise.all([merchant, ...buyers, outsider, ...coordinators]
     .map(k => fundTestnetAccount(k.publicKey())));
   const app = createServer({
@@ -690,11 +690,163 @@ async function main() {
   const isBump = outer instanceof sdk.FeeBumpTransaction;
   record('G7', 'sponsored fee: fee-bump wrap, coordinator is fee source, inner deal unchanged',
     r.data.status === 'settled' && r.data.feeSponsored === true && isBump &&
-      outer.feeSource !== merchant.publicKey() &&
-      !buyers.some(b => b.publicKey() === outer.feeSource) &&
+      outer.feeSource === g6Coord.publicKey() &&
       outer.innerTransaction.operations.length === 2 &&
+      Buffer.from(outer.innerTransaction.hash()).toString('hex')
+        .startsWith(r.data.txHashShort) &&
       Buffer.from(outer.innerTransaction.hash()).toString('hex') !== r.data.resultHash,
     `feeSource ${isBump ? outer.feeSource.slice(0, 6) : 'none'}, outer fee ${isBump ? outer.fee : '-'}, inner ops ${isBump ? outer.innerTransaction.operations.length : '-'}, hash ${r.data.resultHash}`);
+
+
+  // H1: SEP-7 callback. A wallet signs the deal XDR and POSTs it back
+  // as a form field, exactly like a mobile wallet would. The callback
+  // merges through addSignature and the last signature settles.
+  const h1 = await mkDeal({ title: 'SEP-7 callback proof',
+    buyers: buyers.slice(0, 2).map(b => ({ address: b.publicKey(), share: '1' })) });
+  const th1 = tokenOf(h1);
+  const mBeforeH1 = await xlm(merchant.publicKey());
+  const cbForm = await fetch(`${base}/api/deals/${th1}/sep7`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      xdr: signXdr(h1.data.unsignedXdr, buyers[0]) }).toString(),
+  });
+  const cbFormData = await cbForm.json();
+  const cbJson = await api(`/api/deals/${th1}/sep7`,
+    { xdr: signXdr(h1.data.unsignedXdr, buyers[1]) });
+  record('H1', 'SEP-7 callback: form POST merges, last signature settles',
+    cbForm.status === 200 && cbFormData.signedCount === 1 &&
+      cbFormData.via === 'sep7-callback' &&
+      cbJson.data.status === 'settled' &&
+      Math.abs(await xlm(merchant.publicKey()) - mBeforeH1 - 2) < 0.001,
+    `form ${cbForm.status} signed ${cbFormData.signedCount}, ` +
+    `final ${cbJson.data.status} ${cbJson.data.resultHash}`);
+
+  // H2: the callback trusts nothing extra. A foreign signature and
+  // garbage form data are refused, nothing merges.
+  const h2 = await mkDeal({
+    buyers: buyers.slice(0, 2).map(b => ({ address: b.publicKey(), share: '1' })) });
+  const th2 = tokenOf(h2);
+  const cbForeign = await fetch(`${base}/api/deals/${th2}/sep7`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      xdr: signXdr(h2.data.unsignedXdr, outsider) }).toString(),
+  });
+  const cbGarbage = await fetch(`${base}/api/deals/${th2}/sep7`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'xdr=not-a-transaction',
+  });
+  const h2View = await api(`/api/deals/${th2}`);
+  record('H2', 'SEP-7 callback: foreign signature and garbage refused, nothing merged',
+    cbForeign.status === 400 && cbGarbage.status === 400 &&
+      h2View.data.signedCount === 0,
+    `foreign ${cbForeign.status}, garbage ${cbGarbage.status}, signed ${h2View.data.signedCount}`);
+
+  // H3: page wiring for the upgrade bundle, checked as code. The
+  // callback flow itself is proven live in H1, the real mobile wallet
+  // scan is not claimed anywhere.
+  record('H3', 'page: proof strip, history without admin token, a11y, SEP-7 QR, confirm card',
+    pageHtml.includes('058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243') &&
+      pageHtml.includes('9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d') &&
+      pageHtml.includes('og:image') && pageHtml.includes('/og.png') &&
+      pageHtml.includes('snapsplit.deals.v1') &&
+      !/historySave\(\{[^}]*adminToken/.test(pageHtml) &&
+      pageHtml.includes('aria-live="polite"') &&
+      pageHtml.includes('role="alert"') &&
+      pageHtml.includes('skip-link') &&
+      pageHtml.includes('web+stellar:tx?xdr=') &&
+      pageHtml.includes('/sep7') && pageHtml.includes('SnapQR') &&
+      pageHtml.includes('Check this before you sign') &&
+      pageHtml.includes('Deal creator wrote') &&
+      pageHtml.includes('Shares in this deal') &&
+      pageHtml.includes('One spot pays') &&
+      !pageHtml.includes('submitTransaction'),
+    'static wiring check, callback proven in H1');
+
+
+  // S1: cancelling a filling deal kills it on chain. The coordinator
+  // sequence moves, so a stale copy of the link cannot lock later.
+  const s1 = await api('/api/deals', {
+    title: 'Filling cancel proof', merchant: merchant.publicKey(),
+    openSlots: 2, shareEach: '1', asset: { code: 'XLM' },
+    expirySeconds: 900, joinSeconds: 900,
+  });
+  const ts1 = tokenOf(s1);
+  await api(`/api/deals/${ts1}/join`, { address: buyers[0].publicKey() });
+  const s1Deal = [...app.dealStore.deals.values()].find(d => d.id === s1.data.id);
+  const seqBefore = BigInt((await server.loadAccount(
+    s1Deal.coordinatorPublic)).sequence);
+  const s1Cancel = await api(`/api/deals/${ts1}/cancel`,
+    { adminToken: s1.data.adminToken });
+  const seqAfter = BigInt((await server.loadAccount(
+    s1Deal.coordinatorPublic)).sequence);
+  // Simulate a stale link copy: spots full, status filling again.
+  s1Deal.status = 'filling';
+  s1Deal.buyers[1].address = buyers[1].publicKey();
+  // No coordinator secret needed: the sequence check runs before any
+  // transaction is built, which is exactly the stale-link defence.
+  const s1Stale = await app.dealStore.lockDeal(s1Deal);
+  record('S1', 'filling cancel bumps coordinator sequence, stale copy cannot lock',
+    s1Cancel.data.status === 'cancelled' && seqAfter > seqBefore &&
+      s1Stale.status === 'cancelled' && !s1Stale.unsignedXdr,
+    `sequence ${seqBefore} -> ${seqAfter}, stale lock ${s1Stale.status}`);
+
+  // S2: the last signature is never lost because settlement hiccuped.
+  // Preflight reads fail once, the sign still lands, retry settles.
+  const s2 = await mkDeal({
+    buyers: buyers.slice(0, 2).map(b => ({ address: b.publicKey(), share: '1' })) });
+  const ts2 = tokenOf(s2);
+  await api(`/api/deals/${ts2}/sign`, { signedXdr: signXdr(s2.data.unsignedXdr, buyers[0]) });
+  const realLoad = server.loadAccount.bind(server);
+  let loadFails = 3;
+  server.loadAccount = async (...args) => {
+    if (loadFails-- > 0) throw new Error('simulated horizon outage');
+    return realLoad(...args);
+  };
+  let s2Sign;
+  try {
+    s2Sign = await api(`/api/deals/${ts2}/sign`,
+      { signedXdr: signXdr(s2.data.unsignedXdr, buyers[1]) });
+  } finally { server.loadAccount = realLoad; }
+  const s2Retry = await api(`/api/deals/${ts2}/submit`, {});
+  record('S2', 'last signature survives a settlement outage, retry settles',
+    s2Sign.status === 200 && s2Sign.data.signedCount === 2 &&
+      s2Sign.data.status === 'blocked' && s2Retry.data.status === 'settled',
+    `sign ${s2Sign.status} ${s2Sign.data.status} signed ${s2Sign.data.signedCount}, ` +
+    `retry ${s2Retry.data.status} ${s2Retry.data.resultHash}`);
+
+  // S3: tx_insufficient_fee escalates the fee-bump wrapper only.
+  // The inner deal buyers signed does not change.
+  const s3 = await mkDeal({
+    buyers: buyers.slice(0, 2).map(b => ({ address: b.publicKey(), share: '1' })) });
+  const ts3 = tokenOf(s3);
+  await api(`/api/deals/${ts3}/sign`, { signedXdr: signXdr(s3.data.unsignedXdr, buyers[0]) });
+  const realSubmit3 = server.submitTransaction.bind(server);
+  let feeAttempts = 0;
+  server.submitTransaction = async tx => {
+    feeAttempts++;
+    if (feeAttempts === 1) {
+      const e = new Error('insufficient fee');
+      e.response = { data: { extras: { result_codes:
+        { transaction: 'tx_insufficient_fee' } } } };
+      throw e;
+    }
+    return realSubmit3(tx);
+  };
+  let s3Sign;
+  try {
+    s3Sign = await api(`/api/deals/${ts3}/sign`,
+      { signedXdr: signXdr(s3.data.unsignedXdr, buyers[1]) });
+  } finally { server.submitTransaction = realSubmit3; }
+  const s3Outer = TransactionBuilder.fromXDR(s3Sign.data.envelopeXdr, PASSPHRASE);
+  record('S3', 'insufficient fee escalates fee-bump, inner deal unchanged, settles',
+    s3Sign.data.status === 'settled' && feeAttempts === 2 &&
+      Number(s3Outer.fee) > 1000 &&
+      Buffer.from(s3Outer.innerTransaction.hash()).toString('hex')
+        .startsWith(s3Sign.data.txHashShort),
+    `attempts ${feeAttempts}, outer fee ${s3Outer.fee}, hash ${s3Sign.data.resultHash}`);
 
   fs.writeFileSync(path.join(__dirname, '..', 'test-results.json'),
     JSON.stringify({ runAt: new Date().toISOString(), results }, null, 2));

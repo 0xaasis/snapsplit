@@ -16,10 +16,11 @@ atomic transactions are the contract.
 Hosted demo, Stellar testnet only:
 [snapsplit.pages.dev](https://snapsplit.pages.dev)
 
-90 second demo video:
+90 second demo video, captions on screen, current UI:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-(same file in the repo at `docs/snapsplit-demo-90s.mp4`, record of
-that run in `docs/demo-video-result.json`.)
+The video file is hosted with the demo. Its script is in
+`docs/demo-script.md` and the record of the proof run behind it is
+in `docs/demo-video-result.json`.
 
 The hosted version keeps no database. The whole deal state travels
 inside the group link itself, encrypted with a server secret, so the
@@ -31,24 +32,42 @@ into the address bar.
 
 One honest limit of that design: signatures also merge through a
 per-region cache, so a group in one place can all use the first link
-like normal. If buyers are spread across regions, someone may not
-see a signature yet. The updated link in their address bar carries
-the latest state and settles it. Worst case a signature is sent
-again. Signing is not paying, the transaction expires on its own,
-and a settled deal cannot pay twice because its one sequence slot
-is already used on chain.
+like normal. There is no Durable Object or database behind the
+hosted demo, so cross-region state is best effort, said plainly. If
+buyers are spread across regions, someone may not see a signature
+yet, and two people could claim the same open spot from different
+regions before either copy of the link catches up. The chain settles
+the argument: the deal has one coordinator sequence slot, only one
+locked transaction can ever apply, and the losing copy fails with no
+buyer balance moved. The updated link in a buyer's address bar
+carries the latest state and settles it. Worst case a signature is
+sent again. Signing is not paying, the transaction expires on its
+own, and a settled deal cannot pay twice. Cancelling is stronger
+than the cache: it bumps the coordinator sequence on chain, filling
+deals included, so a stale copy of a cancelled link can neither
+lock nor settle. Cached merge state is HMAC signed with the server
+secret and kept private, and a cached signature or locked
+transaction is only adopted after it verifies against this deal's
+buyers, shares, merchant and canonical hash.
 
 ## Proof first
 
-Testnet, 25 Dec 2026, one run of `npm run demo` through the real API
-and group link flow. Same run is recorded in `demo-result.json`.
-Demo buyers sign programmatically through the real API. Paste-XDR
-signing is proven the same way. The Varial extension popup flow was
-tested end to end on 26 Dec 2026 with the real Varial Wallet
-extension (5.54.0) on the hosted demo: connect popup, sign popup,
-signature merged, deal settled. That test caught a real bug first,
-the SDK methods live on its default export and the page was calling
-them on the module. Fixed, redeployed, then proven below.
+### 25 Dec 2026, the demo run
+
+One run of `npm run demo` through the real API and group link flow.
+Same run is recorded in `demo-result.json`. Demo buyers sign
+programmatically through the real API. Paste-XDR signing is proven
+the same way.
+
+### 26 Dec 2026, real wallet, sponsored fee, SEP-7 callback
+
+The Varial extension popup flow was tested end to end with the real
+Varial Wallet extension (5.54.0) on the hosted demo: connect popup,
+sign popup, signature merged, deal settled. That test caught a real
+bug first, the SDK methods live on its default export and the page
+was calling them on the module. Fixed, redeployed, then proven
+below. The sponsored fee-bump submit and the SEP-7 callback proof
+are also 26 Dec, listed with the hashes.
 
 - Settled XLM deal, 10 + 10 + 10, merchant 10000 to 10030:
   [058702b8...](https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243)
@@ -77,11 +96,21 @@ them on the module. Fixed, redeployed, then proven below.
   buyer 2 signed through the API, merchant 10000 to 10010 XLM,
   both buyers 10000 to 9995:
   [2d5d5d89...](https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5)
-- Sponsored fee deal, 26 Dec 2026. The signed deal was wrapped in a
-  fee-bump envelope with the coordinator as fee source, so buyers
-  paid their share and no network fee. Merchant 10000 to 10030 XLM,
-  each buyer 10000 to 9990:
+- Sponsored fee deal, 26 Dec 2026. Buyers never paid the network fee
+  in SnapSplit, the coordinator is the transaction source. The signed
+  deal was wrapped in a fee-bump envelope with the coordinator as fee
+  source, which adds the useful part: the fee can be raised on the
+  wrapper alone if the network fee spikes, with no buyer re-sign and
+  the inner deal unchanged. Merchant 10000 to 10030 XLM, each buyer
+  10000 to 9990:
   [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc)
+- SEP-7 callback deal on the hosted demo, 26 Dec 2026. A programmatic
+  wallet signed the exact deal XDR and POSTed it to the SEP-7 callback
+  as a form field, the way a mobile wallet would. Both signatures
+  merged through the callback and the deal settled, merchant 10000 to
+  10010 XLM. The link and callback are proven with a real signed XDR.
+  A real mobile wallet scan is not tested yet, and is not claimed:
+  [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635)
 - First proof, 21 Dec, before the app existed:
   `0fc17e9558a8dd81cd480d9e6c50180fccf6eeacc2ab431897800342e1ddeac9`
   (record in `docs/first-proof/result.json`, script in
@@ -109,8 +138,9 @@ is held for 2 hours while the group fills, then it frees itself, and
 the merchant can release a spot with the admin token. When the last
 spot is claimed the deal locks, the one transaction is built, and the
 signing window starts. Nobody signs before that, so no signature
-goes stale while spots fill. Claiming works from a phone by address.
-Signing needs the Varial extension on a computer. Signing is not
+goes stale while spots fill. Claiming works from a phone by address. Signing works three ways:
+the Varial extension on a computer, a SEP-7 link or QR code for a
+phone wallet, or pasting a signed transaction. Signing is not
 paying. When the last signature lands, the server re-checks every
 balance and trustline, then submits the one transaction. If something
 needs fixing, the page says who has to do what, and anyone can press
@@ -129,6 +159,21 @@ accounts; without it each deal gets a fresh friendbot-funded account),
 `SNAP_DATA_FILE` (where deals persist). The Horizon URL and the USDC
 issuer are fixed in code on purpose. No env var can point this at
 mainnet or swap in a lookalike asset.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  M[Merchant] -->|creates deal, shares one group link| Page[Deal page]
+  Page -->|claim spot / connect wallet| API[SnapSplit API]
+  B1[Buyer 1 wallet] -->|signs own payment op| API
+  B2[Buyer 2 wallet] -->|signs own payment op| API
+  B3[Buyer 3 wallet] -->|SEP-7 callback or paste XDR| API
+  API -->|checks hash and signer, merges signatures| Tx[One atomic Stellar transaction]
+  Tx -->|all payments apply| Merchant[Merchant paid in full]
+  Tx -->|one payment cannot apply| Fail[Whole transaction fails, no buyer balance moves]
+  API -->|fee-bump wrap, coordinator is fee source| Tx
+```
 
 ## How it works
 
@@ -166,8 +211,9 @@ mainnet or swap in a lookalike asset.
 - Submit retries resend the same sponsored envelope, never a rebuilt
   one, so a timeout cannot double-pay.
 - The merchant admin token can cancel: bumping the coordinator
-  sequence kills every collected signature at once. The buyer link
-  cannot.
+  sequence on chain kills every collected signature at once, and
+  cancelling a still-filling deal bumps it too, so a stale copy of
+  the link cannot lock or settle later. The buyer link cannot.
 - Deal links are 32 byte random tokens, stored hashed, with rate
   limits on create, join, release, lock, sign, preflight, submit and
   cancel, plus
@@ -176,33 +222,39 @@ mainnet or swap in a lookalike asset.
 
 ## Who pays, and what it would charge
 
-The coordinator sponsors the network fee. At submit time the signed
-deal is wrapped in a fee-bump envelope with the coordinator as fee
-source, the sponsored transaction shape from the hackathon ideas
-page, wired into the real submit path. Buyers pay their share and
-no network fee, and wrapping after signing needs no buyer re-sign.
+The coordinator sponsors the network fee, and buyers never paid it
+in the first place: the coordinator is the transaction source, each
+buyer is only the source of their own payment operation. At submit
+time the signed deal is wrapped in a fee-bump envelope with the
+coordinator as fee source, the sponsored transaction shape from the
+hackathon ideas page, wired into the real submit path. The real
+benefit of the wrap is fee escalation without re-signing: if the
+network answers tx_insufficient_fee, the coordinator raises the fee
+on the wrapper alone and resubmits, every collected signature stays
+valid, and the inner deal does not change by one byte. That path is
+covered by a gate test.
 On a failed submit that small sponsored fee is the only money that
 moves. In
 this version the coordinator is subsidised by whoever runs the
-server, and no product fee is taken. The honest design for charging:
-a small per-settled-deal fee billed to the merchant, either offchain
-by subscription, or later as an optional fee op the merchant
-co-signs at deal creation. It is not implemented, and this README
-does not pretend otherwise.
+server, and no product fee is taken. The honest design for charging
+is settled-only: a small fee on deals that actually settle, billed
+to the merchant offchain by subscription, or later as an optional
+fee op the merchant co-signs at deal creation. A failed or expired
+deal would charge the merchant nothing, same as the buyers. It is
+not implemented, and this README does not pretend otherwise.
 
 ## Market and prior art
 
 Group payment at checkout is a real merchant problem, not a crypto
 invention. [Hands In](https://www.handsin.com/products/group-payments)
 sells group payments to travel, ticketing and hospitality merchants:
-up to ten people split a checkout in custom amounts, each authorises
+a group splits a checkout in custom amounts, each authorises
 their share, funds capture when the group completes. It works on
 cards through existing payment processors, which means authorisation
 holds, processor fees, and a company in the middle of the money.
-Creator commerce shows the same shape from the other side: group
-orders on platforms like Fourthwall are really separate individual
-purchases, so the organiser still carries the risk that the group
-never completes.
+Creator commerce shows the same shape from the other side: where a
+group order is really separate individual purchases, the organiser
+still carries the risk that the group never completes.
 
 Closest prior art, said plainly:
 [OneTab](https://devpost.com/software/onetab) built almost this exact
@@ -214,7 +266,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, sponsored network fees, and 42 attack tests against the
+persistent deals across restarts, sponsored network fees, and 48 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -233,10 +285,33 @@ money: either the one transaction applies, or nothing moved.
 | OneTab (Solana) | Nowhere, one atomic transaction | Whole transaction reverts |
 | SnapSplit (Stellar) | Nowhere, one atomic transaction | Whole transaction fails, only coordinator fee moves |
 
+The card and travel versions of group payment all hold money
+somewhere while the group decides. OneTab and Paysquad put
+authorisation holds on cards. Maytes holds the group's money with
+the organiser side until the booking completes. Splitkart and
+MakeMyTrip style flows collect first and refund if the group falls
+short, so somebody waits for their own money back. SnapSplit is
+crypto-native instead: no holds, no collection, no refund queue.
+Either the one atomic transaction settles instantly for the whole
+group, or nothing moved at all.
+
+OrbitPay is the closest Stellar neighbour in the other direction:
+one client pays, and the money splits out to many recipients as a
+revenue share. SnapSplit runs the opposite way. Many buyers pay in,
+one merchant receives the full amount, and only if every buyer
+signs. Same atomic idea, opposite direction, different customer:
+OrbitPay serves the payee splitting income, SnapSplit serves the
+merchant who needs the whole group paid before handing over the
+tickets, the table or the drop.
+
 This is group checkout for merchants and communities already taking
 USDC: group tickets, limited drops, a table or a trip paid by the
 group at the point of sale. It is not a bill splitting app for
 friends after dinner.
+
+Built inside the hackathon window: first proof transaction 21 Dec
+2026, app, hosted demo and every proof above landed by 26 Dec 2026.
+The git history shows the same dates.
 
 ## Tests
 
@@ -244,9 +319,9 @@ friends after dinner.
 npm test
 ```
 
-42 gate attack tests against the real API on testnet, fresh accounts
+48 gate attack tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 26 Dec 2026:
-42 pass, 0 fail. Covered: tampered amount/destination/extra op,
+48 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -258,18 +333,27 @@ be a clean 400, rate limits on every action, restart persistence,
 multisig pre-flight, a settling path payment deal, open spots
 locking and settling with no addresses upfront, spot release, stale
 claim expiry, join-window expiry, cancel racing a submit, Varial
-page wiring, a filling deal surviving a restart, and the sponsored
-fee-bump submit wrapping the exact signed deal.
+page wiring, a filling deal surviving a restart, the sponsored
+fee-bump submit wrapping the exact signed deal, the SEP-7 callback
+merging a form-posted signed XDR and refusing foreign signatures,
+page wiring for the proof strip and merchant history, a filling
+cancel bumping the coordinator sequence so a stale link cannot
+lock, the last signature surviving a settlement outage, and fee
+escalation on tx_insufficient_fee with the inner deal unchanged.
 
 ## Honest limits
 
 - Testnet only. No mainnet, no real money, and the code refuses to be
   pointed anywhere else without changes.
-- Signing needs the Varial extension on a computer. On a phone the
-  deal page shows live status, signed count and closing time, and
-  says signing happens on a computer. There is no mobile wallet
-  signing yet. The paste-a-signed-transaction fallback works anywhere
-  a wallet can sign the XDR.
+- Mobile signing goes through SEP-7: the deal page offers a
+  web+stellar link on a phone and a QR code on desktop for smaller
+  deals, and the wallet POSTs the signed XDR back to a callback that
+  merges it through the same checks as every other path. That
+  callback flow is proven with a real signed XDR on testnet (hash in
+  the proof section). A real mobile wallet scan has not been tested
+  yet, and this README does not claim it has. The Varial extension
+  popup flow on a computer is proven, and the paste fallback works
+  anywhere a wallet can sign the XDR.
 - A signature cannot be taken back. Once everyone signs, the deal can
   settle any time before expiry, up to 24 hours later. The page says
   this before signing, and the create form warns against long windows.
@@ -295,6 +379,12 @@ fee-bump submit wrapping the exact signed deal.
 - Buyers need a Stellar wallet and a balance. This is for merchants
   and communities already taking USDC, not for every shopper on
   day one.
+- Merchant and buyer addresses are plain G accounts in this version.
+  Muxed (M) merchant addresses, which some exchanges and payment
+  services hand out, are refused with a plain message instead of
+  being half-supported. Supporting them properly means resolving the
+  base account for balance and trustline checks while paying the
+  muxed destination, and that is roadmap, not a claim.
 
 ## Roadmap
 
@@ -303,11 +393,15 @@ fee-bump submit wrapping the exact signed deal.
 - Mixed assets per buyer in one deal: one buyer pays XLM, another
   pays USDC, merchant receives one exact total. Path payments already
   cover the XLM-in, USDC-out shape for the whole group.
-- Mobile signing through a wallet that supports it, merchant
+- A real mobile wallet scan test for the SEP-7 flow, merchant
   webhooks, trustline setup help inside the deal page.
 - The merchant fee described above.
-- Soroban only if a receipt record earns its place. The payment
-  itself does not need a contract.
+- Soroban settlement as an option for merchants who want an
+  on-chain receipt record or programmable release rules. The core
+  stays classic atomic transactions, the payment itself does not
+  need a contract, and a contract version would have to beat the
+  no-custody property, not just match it.
+- Muxed merchant addresses, resolved properly for pre-flight checks.
 
 Demo video script: [docs/demo-script.md](docs/demo-script.md).
 

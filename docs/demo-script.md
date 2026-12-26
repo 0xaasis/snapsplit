@@ -46,7 +46,7 @@ Merchant balance unchanged, buyer balances unchanged. Only the
 coordinator paid a fee of 0.00003 XLM. That fee is the honest cost of
 a failed group payment, and buyers never pay it."
 
-## 0:55 to 1:15, scene 3 and 4, USDC and path payments
+## 0:55 to 1:05, scene 3 and 4, USDC and path payments
 
 "Same deal in USDC settles the same way. And buyers do not all need
 to hold USDC. In a path deal they pay XLM, capped at a number they see
@@ -56,10 +56,21 @@ Still one transaction, still all or nothing."
 Show the path deal page with "pay up to" per buyer, then the settled
 hash.
 
+## 1:05 to 1:15, sponsored fee and SEP-7
+
+Show the fee line on the deal page, then the SEP-7 QR details.
+
+"Buyers never paid the network fee, the coordinator is the
+transaction source. The fee-bump wrap means the fee can rise
+without asking anyone to re-sign. And a phone wallet can sign over
+SEP-7: the wallet posts the signed transaction back to our callback.
+That callback is proven with a real signed XDR on testnet. A real
+mobile wallet scan is not tested yet, and we say so."
+
 ## 1:15 to 1:30, close
 
 "No escrow, no pool, no contract. Stellar atomic transactions are the
-contract. 41 attack tests against the real API, `npm test`. Fresh
+contract. 48 attack tests against the real API, `npm test`. Fresh
 proof every run, `npm run demo`. Testnet only, and the README says
 exactly what is not proven yet."
 

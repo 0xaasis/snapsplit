@@ -5,6 +5,7 @@
 # dry run bundle.
 set -e
 cd "$(dirname "$0")"
+rm -rf dist-bundle
 WRANGLER="${WRANGLER:-npx wrangler}"
 $WRANGLER deploy --dry-run --outdir dist-bundle
 rm -rf dist-pages
@@ -15,4 +16,6 @@ cp dist-bundle/worker.js dist-pages/_worker.js
 for f in dist-bundle/*.html; do cp "$f" dist-pages/; done
 cp public/index.html dist-pages/index.html
 cp docs/snapsplit-demo-90s.mp4 dist-pages/snapsplit-demo-90s.mp4
+cp public/og.png dist-pages/og.png
+cp public/qr.js dist-pages/qr.js
 echo "built dist-pages/_worker.js"

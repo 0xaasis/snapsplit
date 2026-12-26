@@ -5,6 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>SnapSplit - group checkout, all or nothing</title>
+<meta name="description" content="Group checkout on Stellar where nobody pays unless everybody pays. One atomic transaction, no escrow, signing is not paying.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SnapSplit">
+<meta property="og:title" content="SnapSplit - everyone pays together, or nobody pays at all">
+<meta property="og:description" content="A merchant gets the full amount in one Stellar transaction, or nothing moves for anyone. No escrow, no pool, no custody.">
+<meta property="og:url" content="https://snapsplit.pages.dev/">
+<meta property="og:image" content="https://snapsplit.pages.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SnapSplit - everyone pays together, or nobody pays at all">
+<meta name="twitter:description" content="Group checkout on Stellar. One atomic transaction for the whole group, or nothing moves.">
+<meta name="twitter:image" content="https://snapsplit.pages.dev/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 4a16 16 0 0 1 15.2 21.5' fill='none' stroke='%231F7A4D' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M31.3 31.3a16 16 0 0 1-22.6 0' fill='none' stroke='%231F7A4D' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M4.8 25.5A16 16 0 0 1 14.5 5.2' fill='none' stroke='%23E8A317' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="/qr.js" defer></script>
 <style>
   :root {
     --paper: #F3EBD8;
@@ -19,21 +34,23 @@
     --danger: #A83A24;
     --danger-soft: #F9E7E0;
     --waiting: #B7A888;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: Geist, Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
     --claimed: #7FA98F;
     --grey: #B9B2A4;
   }
   * { box-sizing: border-box; }
   html, body { overflow-x: hidden; max-width: 100%; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--sans);
     margin: 0; background: var(--paper); overflow-x: hidden; color: var(--ink);
     font-size: 16px; line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
   main { width: 100%; max-width: 880px; margin: 0 auto; padding: 28px 18px 72px; }
-  .serif { font-family: Georgia, "Times New Roman", serif; }
+  .serif { font-family: var(--serif); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; word-break: break-all; }
-  a { color: var(--green); font-weight: 600; }
+  a { color: #17603E; font-weight: 600; }
   a:focus-visible, button:focus-visible, summary:focus-visible {
     outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px;
   }
@@ -45,7 +62,7 @@
   }
   .brand-left { display: flex; align-items: center; gap: 11px; }
   .brand-mark { width: 34px; height: 34px; flex: none; }
-  .brand-name { font-family: Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: .2px; }
+  .brand-name { font-family: var(--serif); font-size: 24px; font-weight: 700; letter-spacing: .2px; }
   .net-chip {
     font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
     color: var(--muted); border: 1px solid var(--line); border-radius: 99px;
@@ -53,9 +70,10 @@
   }
   .hero { max-width: 620px; margin: 6px 0 26px; }
   .hero h1 {
-    font-family: Georgia, serif; font-weight: 700; font-size: 48px;
-    line-height: 1.08; margin: 0 0 12px; letter-spacing: -.5px; text-wrap: balance;
+    font-family: var(--serif); font-weight: 700; font-size: 52px;
+    line-height: 1.05; margin: 0 0 14px; letter-spacing: -.8px; text-wrap: balance;
   }
+  .hero h1 em { font-style: italic; color: #17603E; }
   .hero p { color: var(--muted); margin: 0; font-size: 17px; max-width: 560px; }
   .hero-points {
     display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px;
@@ -71,7 +89,7 @@
   }
   .card + .card { margin-top: 18px; }
   #deal { max-width: 680px; margin-left: auto; margin-right: auto; }
-  .big { font-family: Georgia, serif; font-size: 26px; font-weight: 700; line-height: 1.25; }
+  .big { font-family: var(--serif); font-size: 26px; font-weight: 700; line-height: 1.25; }
   .lead { color: var(--muted); margin: 8px 0 4px; }
 
   /* Create layout: form left, live ring right. Ring first on mobile. */
@@ -90,7 +108,7 @@
     width: 100%; padding: 12px 13px; font: inherit; color: var(--ink);
     background: #FFFEF9; border: 1.5px solid #B9AC87; border-radius: 4px;
   }
-  ::placeholder { color: #7A7460; }
+  ::placeholder { color: #6B6552; }
   select {
     appearance: none; -webkit-appearance: none; font-size: 15.5px; padding-right: 38px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235F5B4C' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -139,7 +157,7 @@
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 0 34px;
   }
-  .ring-total { font-family: Georgia, serif; font-size: 44px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .ring-total { font-family: var(--serif); font-size: 44px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .ring-asset { font-size: 13px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
   .ring-each { font-size: 14px; font-weight: 700; color: var(--green); margin-top: 3px; }
   .ring-count { font-size: 15px; font-weight: 700; margin-top: 9px; }
@@ -154,7 +172,7 @@
     max-width: 92vw;
     position: absolute; left: 50%; bottom: 34px; z-index: 2;
     transform: translateX(-50%) rotate(-7deg);
-    font-family: Georgia, serif; font-weight: 700; font-size: 18px;
+    font-family: var(--serif); font-weight: 700; font-size: 18px;
     letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
     padding: 5px 12px 4px; border: 2.5px solid currentColor; border-radius: 6px;
     background: transparent; opacity: .9; mix-blend-mode: multiply; outline: 1px solid currentColor; outline-offset: 3px; pointer-events: none;
@@ -190,9 +208,9 @@
     border-top: 2px dashed var(--waiting); border-radius: 0;
     padding: 18px 2px 4px; margin-top: 26px; text-align: left;
   }
-  .fee-line { font-size: 13.5px; font-weight: 700; color: var(--green); margin-top: 8px; }
-  .share-card .lbl { font-size: 11px; letter-spacing: .12em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
-  .share-big { font-family: Georgia, serif; font-size: 40px; font-variant-numeric: tabular-nums; font-weight: 700; margin: 2px 0 4px; color: var(--ink); }
+  .fee-line { font-size: 13.5px; font-weight: 700; color: #17603E; margin-top: 8px; }
+  .share-card .lbl { font-size: 11px; letter-spacing: .12em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #17603E; }
+  .share-big { font-family: var(--serif); font-size: 40px; font-variant-numeric: tabular-nums; font-weight: 700; margin: 2px 0 4px; color: var(--ink); }
   .share-card p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
   .result {
@@ -201,14 +219,14 @@
   }
   .result.good { background: transparent; }
   .result.bad { background: transparent; }
-  .result .headline { font-family: Georgia, serif; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .result .headline { font-family: var(--serif); font-size: 22px; font-weight: 700; margin-bottom: 4px; }
   .result .mono { display: block; margin-top: 10px; color: var(--muted); }
 
   .section-lbl {
     font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     color: var(--muted); margin: 26px 0 4px;
   }
-  .row {
+  .row { font-variant-numeric: tabular-nums;
     display: flex; justify-content: space-between; align-items: center; gap: 14px;
     padding: 12px 2px; border-bottom: 1px solid var(--line); font-size: 15px;
   }
@@ -231,7 +249,7 @@
   .avatar.mine { background: var(--amber); border: 2px solid var(--amber); color: #3D2C00; }
   .avatar.open-spot { background: transparent; color: var(--waiting); font-size: 18px; }
   .buyer-addr { font-family: ui-monospace, monospace; font-size: 13.5px; }
-  .buyer-share { color: var(--muted); font-size: 13.5px; }
+  .buyer-share { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
   .you-tag {
     font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
     color: #7A5600; margin-left: 7px;
@@ -274,10 +292,173 @@
     #joinAddrBtn:hover { background: #1A6B42; }
     .buyer-share { display: block; }
   }
+
+  /* Skip link + screen reader only status */
+  .skip-link {
+    position: absolute; left: -9999px; top: 0; z-index: 10;
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 0 0 6px 0;
+  }
+  .skip-link:focus { left: 0; color: #fff; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  /* Parchi structure: the preview is the tear-off stub of the ticket */
+  .preview {
+    border-left: 2px dashed var(--waiting); padding-left: 28px; margin-left: -6px;
+  }
+  .share-card { position: relative; }
+  .share-card::before, .share-card::after {
+    content: ""; position: absolute; top: -13px; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--paper); border: 1.5px solid var(--line);
+  }
+  .share-card::before { left: -49px; }
+  .share-card::after { right: -49px; }
+
+  /* Ring micro-interaction: segment and buyer row light up together */
+  .ring-wrap path.seg { cursor: pointer; transition: stroke .4s ease, opacity .25s ease, stroke-width .18s ease; }
+  .ring-wrap path.seg:hover, .ring-wrap path.seg.seg-hot { stroke-width: 27; }
+  .ring-wrap.dim path.seg { opacity: .35; }
+  .ring-wrap.dim path.seg.seg-hot { opacity: 1; }
+  .buyer-row.seg-hot { background: #FBF3DC; box-shadow: inset 3px 0 0 var(--amber); }
+  @keyframes signSweep {
+    0% { stroke-width: 20; filter: brightness(1); }
+    40% { stroke-width: 30; filter: brightness(1.45); }
+    100% { stroke-width: 20; filter: brightness(1); }
+  }
+  .ring-wrap path.seg.just-signed { animation: signSweep 1.1s ease-out 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .ring-wrap path.seg.just-signed { animation: none; }
+  }
+
+  /* Proof + market strip */
+  .strip { margin-top: 34px; }
+  .strip h2 {
+    font-family: var(--serif); font-size: 30px; line-height: 1.15;
+    margin: 0 0 6px; letter-spacing: -.4px;
+  }
+  .strip .strip-lead { color: var(--muted); margin: 0 0 18px; max-width: 620px; }
+  .proof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .proof-card {
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 6px;
+    padding: 20px 20px 16px; position: relative;
+  }
+  .proof-card::before {
+    content: ""; position: absolute; top: 0; left: 14px; right: 14px;
+    border-top: 2px dashed var(--waiting);
+  }
+  .proof-card .tag {
+    font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    color: #17603E; margin-top: 4px;
+  }
+  .proof-card .tag.bad { color: var(--danger); }
+  .proof-card h3 { font-family: var(--serif); font-size: 20px; margin: 6px 0 6px; line-height: 1.25; }
+  .proof-card p { color: var(--muted); font-size: 14.5px; margin: 0 0 10px; }
+  .proof-card .hash { font-family: ui-monospace, monospace; font-size: 13px; }
+  .stat-row {
+    display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 20px 0 4px;
+    font-size: 15px; font-variant-numeric: tabular-nums;
+  }
+  .stat-row b { font-family: var(--serif); font-size: 22px; }
+  .video-box { margin-top: 18px; }
+  .video-box video {
+    width: 100%; border-radius: 6px; border: 1.5px solid var(--line);
+    background: var(--ink); display: block;
+  }
+  .market { margin-top: 34px; }
+  .market-row {
+    display: grid; grid-template-columns: 190px 1fr; gap: 16px;
+    padding: 14px 2px; border-bottom: 1px solid var(--line); font-size: 15px;
+  }
+  .market-row:last-child { border-bottom: 0; }
+  .market-row .who { font-weight: 700; }
+  .market-row .how { color: var(--muted); }
+  .market-row.ours .how { color: var(--ink); }
+  .market-row.ours .who { color: #17603E; }
+
+  /* Merchant history on this device */
+  .history-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    padding: 13px 2px; border-bottom: 1px solid var(--line); font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .history-row:last-child { border-bottom: 0; }
+  .history-row .h-title { font-weight: 700; }
+  .history-row .h-meta { color: var(--muted); font-size: 13.5px; }
+  .history-actions { display: flex; gap: 8px; flex: none; align-items: center; }
+  .history-actions button.small { margin-top: 0; }
+  .empty-stub {
+    border: 1.5px dashed var(--waiting); border-radius: 6px; padding: 18px;
+    color: var(--muted); font-size: 15px; background: #FBF7EC;
+  }
+
+  /* Confirmation card above the sign button */
+  .confirm-card {
+    border: 1.5px solid var(--ink); border-radius: 6px; padding: 18px 20px 8px;
+    margin-top: 20px; background: #FFFEF9; position: relative;
+  }
+  .confirm-card::before {
+    content: ""; position: absolute; top: 0; left: 14px; right: 14px;
+    border-top: 2px dashed var(--waiting);
+  }
+  .confirm-card .c-lbl {
+    font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-top: 6px;
+  }
+  .confirm-card .c-amount {
+    font-family: var(--serif); font-size: 34px; font-weight: 700; line-height: 1.15;
+    font-variant-numeric: tabular-nums; margin: 2px 0 8px;
+  }
+  .addr-chunks {
+    font-family: ui-monospace, monospace; font-size: 14.5px; line-height: 1.7;
+    word-break: break-all; background: var(--paper); border-radius: 4px;
+    padding: 10px 12px; margin: 6px 0 4px;
+  }
+  .confirm-card .row { padding: 9px 2px; }
+  .title-from {
+    text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted); margin-top: 18px;
+  }
+  .sep7-qr { text-align: center; padding: 8px 0 2px; }
+  .sep7-qr svg { width: 340px; height: 340px; max-width: 80vw; background: #fff; padding: 10px; border: 1.5px solid var(--line); border-radius: 6px; }
+  a.btn-link {
+    display: block; text-align: center; background: #17603E; color: #fff;
+    border-radius: 4px; padding: 16px 20px; font-size: 16.5px; font-weight: 700;
+    text-decoration: none; margin-top: 22px; border-bottom: 3px solid #0F452B;
+  }
+  a.btn-link:hover { background: #125233; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chips button {
+    width: auto; margin-top: 0; padding: 8px 14px; font-size: 14px;
+    background: transparent; color: var(--ink); border: 1.5px solid #CFC5A9;
+    border-bottom: 1.5px solid #CFC5A9; border-radius: 99px;
+  }
+  .chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  input.field-bad, textarea.field-bad, select.field-bad {
+    border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft);
+  }
+  .total-line {
+    font-size: 15px; font-weight: 700; margin-top: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .restore-box { margin-bottom: 18px; }
+  @media (max-width: 760px) {
+    .proof-grid { grid-template-columns: 1fr; }
+    .market-row { grid-template-columns: 1fr; gap: 2px; }
+    .preview { border-left: 0; padding-left: 0; margin-left: 0; }
+    .share-card::before { left: -33px; }
+    .share-card::after { right: -33px; }
+    .title-from { text-align: left; }
+    .history-row { flex-direction: column; align-items: flex-start; }
+  }
 </style>
 </head>
 <body>
-<main>
+<a class="skip-link" href="#main">Skip to the deal</a>
+<div id="liveStatus" class="sr-only" aria-live="polite" role="status"></div>
+<main id="main">
   <header class="brand">
     <div class="brand-left">
       <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
@@ -293,7 +474,7 @@
   <!-- Screen 1: create a deal -->
   <div id="createWrap" hidden>
     <div class="hero">
-      <h1>Everyone pays together,<br>or nobody pays at all.</h1>
+      <h1>Everyone pays together,<br>or <em>nobody</em> pays at all.</h1>
       <p>One group checkout on Stellar. The merchant gets the full amount in a
       single transaction, or nothing moves for anyone.</p>
       <div class="hero-points">
@@ -321,10 +502,13 @@
           <p class="lead">Set the total, invite the group, share one link.
           Buyers sign from their own wallets.</p>
 
-          <label for="title">What is this for? (buyers see this)</label>
-          <input id="title" placeholder="Team tickets, table for six..." maxlength="80" autocomplete="off">
+          <div id="restoreDeal"></div>
+          <label for="title">What is this for?</label>
+          <input id="title" placeholder="Team tickets for Saturday" maxlength="80" autocomplete="off">
+          <p class="hint">Buyers see this first, before they connect anything.
+          Plain words work best. The page labels it as written by you.</p>
           <label for="merchant">Merchant address (gets paid)</label>
-          <input id="merchant" placeholder="G..." autocomplete="off">
+          <input id="merchant" placeholder="G..." autocomplete="off" autocapitalize="characters" spellcheck="false">
           <label for="asset">Asset</label>
           <select id="asset">
             <option value="XLM">XLM (testnet)</option>
@@ -340,44 +524,144 @@
             <div class="field-row">
               <div>
                 <label for="slots">Open spots (2 to 19)</label>
-                <input id="slots" type="number" value="3" min="2" max="19">
+                <input id="slots" type="number" value="3" min="2" max="19" inputmode="numeric">
               </div>
               <div>
                 <label for="shareEach">Share each buyer pays</label>
-                <input id="shareEach" type="text" value="10" autocomplete="off">
+                <input id="shareEach" type="text" value="10" autocomplete="off" inputmode="decimal">
               </div>
             </div>
             <label for="joinWindow">Join window in minutes (1440 = 24 hours)</label>
-            <input id="joinWindow" type="number" value="1440" min="1" max="1440">
+            <input id="joinWindow" type="number" value="1440" min="1" max="1440" inputmode="numeric">
+            <p class="hint">Buyers claim spots from the link. Nobody signs until
+            the group is full and the deal locks.</p>
+            <details><summary>How open spots work</summary>
             <p class="hint">Each buyer opens the link and claims a spot with their own wallet.
             A claimed spot is held for 2 hours while the group fills, then it frees
             itself. When the last spot is claimed the deal locks and the signing
-            window starts. Nobody signs before that.</p>
+            window starts. Nobody signs before that, so no signature goes stale
+            while spots fill.</p></details>
           </div>
           <div id="namedFields" hidden>
             <label for="buyers">Buyers, one per line: address, share</label>
-            <textarea id="buyers" placeholder="G... , 10&#10;G... , 10&#10;G... , 10"></textarea>
+            <textarea id="buyers" placeholder="G... , 10&#10;G... , 10&#10;G... , 10" autocapitalize="characters" spellcheck="false"></textarea>
           </div>
-          <label for="expiry">Signing window (minutes, up to 24 hours)</label>
-          <input id="expiry" type="number" value="15" min="1" max="1440">
-          <p class="note">A signature cannot be taken back. Once everyone signs, the deal can
-          settle any time before the window closes. A longer window gives people more time
-          to sign, and also keeps every signature live for longer. Keep it as short as the
-          group honestly needs.</p>
+          <label for="expiry">Signing window, once everyone is in</label>
+          <div class="chips" id="expiryChips" role="group" aria-label="Signing window presets">
+            <button type="button" data-min="15">15 minutes</button>
+            <button type="button" data-min="60">1 hour</button>
+            <button type="button" data-min="240" class="on">4 hours</button>
+            <button type="button" data-min="1440">24 hours</button>
+          </div>
+          <input id="expiry" type="number" value="240" min="1" max="1440" inputmode="numeric" aria-label="Signing window in minutes">
+          <p class="hint">Minutes, if you want an exact number. The clock starts
+          when the group is full, not when you create the deal.</p>
+          <p class="total-line" id="totalLine" aria-live="polite"></p>
+          <p class="note">A signature cannot be taken back. Keep the window as short
+          as the group honestly needs.</p>
+          <details><summary>Why short?</summary>
+          <p class="hint">Once everyone signs, the deal can settle any time before
+          the window closes. A longer window gives people more time to sign, and
+          also keeps every signature live for longer.</p></details>
           <button id="createBtn">Create deal and get the group link</button>
-          <p id="createErr" class="err"></p>
+          <p id="createErr" class="err" role="alert"></p>
           <div id="createDone"></div>
         </div>
       </div>
+    </section>
+
+    <section class="strip" aria-labelledby="proofH">
+      <h2 id="proofH">Proof first, then the pitch</h2>
+      <p class="strip-lead">Real testnet deals, run through this same page and API.
+      Open any hash and check the operations yourself.</p>
+      <div class="proof-grid">
+        <div class="proof-card">
+          <div class="tag">Settled</div>
+          <h3>Three buyers, one transaction, merchant paid in full</h3>
+          <p>10 + 10 + 10 XLM. Merchant went 10000 to 10030 in a single
+          transaction with three payment operations.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243" target="_blank" rel="noreferrer">058702b8... on the explorer</a>
+        </div>
+        <div class="proof-card">
+          <div class="tag bad">Refused</div>
+          <h3>One buyer short, so nobody paid</h3>
+          <p>Same group, one buyer a few XLM short of their share. Submitted raw,
+          the network rejected the whole transaction. Every buyer and merchant
+          balance stayed exactly the same. Only the coordinator paid a
+          0.00003 XLM fee.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d" target="_blank" rel="noreferrer">9d87434d... on the explorer</a>
+        </div>
+        <div class="proof-card">
+          <div class="tag">Real wallet</div>
+          <h3>Signed in the Varial extension popup</h3>
+          <p>Connect popup, sign popup, signature merged, deal settled on this
+          hosted demo. That test caught a real bug first, and the fix is in
+          the code you are looking at.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/2d5d5d89ee7be7e90dca3a5d764de72bbbdf69d7110c17620a8ca10a4618e4f5" target="_blank" rel="noreferrer">2d5d5d89... on the explorer</a>
+        </div>
+        <div class="proof-card">
+          <div class="tag">Fee sponsored</div>
+          <h3>The fee can rise without asking anyone to re-sign</h3>
+          <p>Buyers never paid the network fee here, the coordinator is the
+          transaction source. The fee-bump wrap adds the useful part: if the
+          network fee spikes, the coordinator can raise it on the wrapper
+          alone, and every collected signature stays valid.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc" target="_blank" rel="noreferrer">1ca3c37e... on the explorer</a>
+        </div>
+      </div>
+      <div class="stat-row">
+        <span><b id="testCount">48</b> gate attack tests, <span class="mono">npm test</span></span>
+        <span><b>19</b> buyers max per deal</span>
+        <span><b>0</b> escrow, pool or custody</span>
+        <span><b>1</b> transaction for the whole group</span>
+      </div>
+      <div class="video-box">
+        <video controls preload="none" poster="/og.png" src="/snapsplit-demo-90s.mp4"></video>
+        <p class="hint">90 second demo: a deal settles, then a deal refuses.
+        Direct link: <a href="/snapsplit-demo-90s.mp4">snapsplit-demo-90s.mp4</a></p>
+      </div>
+    </section>
+
+    <section class="strip market" aria-labelledby="marketH">
+      <h2 id="marketH">Group checkout already exists. The money path is the difference.</h2>
+      <div class="market-row">
+        <span class="who">Hands In, on cards</span>
+        <span class="how">A group splits a checkout in custom amounts, each authorises their
+        share, funds capture when the group completes. It runs on authorisation
+        holds at a payment processor, so a company sits in the middle of the money.</span>
+      </div>
+      <div class="market-row">
+        <span class="who">Escrow contract</span>
+        <span class="how">Payers send money into a contract invoice. It routes when
+        fully paid and refunds after a deadline. Money waits inside the contract,
+        and refunds are a second transaction somebody has to trigger.</span>
+      </div>
+      <div class="market-row ours">
+        <span class="who">SnapSplit, on Stellar</span>
+        <span class="how">Money waits nowhere. Each buyer signs their own payment
+        inside one atomic transaction. Either the whole thing applies, or nothing
+        moved and there is nothing to refund.</span>
+      </div>
+      <p class="hint">For merchants and communities already taking USDC: group
+      tickets, limited drops, a table or a trip paid by the group at the point
+      of sale. Not a bill splitting app for friends after dinner.</p>
+    </section>
+
+    <section class="strip" aria-labelledby="historyH">
+      <h2 id="historyH">Your deals on this device</h2>
+      <p class="strip-lead">Links for deals you created in this browser, kept like
+      stubs in your pocket. Only this device sees this list. Admin tokens are
+      never stored here.</p>
+      <div id="historyList"></div>
     </section>
   </div>
 
   <!-- Screen 2 + 3: deal page, result shows on the same page -->
   <section id="deal" class="card" hidden>
-    <div id="dealBody">Loading deal...</div>
+    <div id="dealBody">Opening the parchi...</div>
     <div id="signArea"></div>
     <div id="dealDetails"></div>
-    <p id="dealErr" class="err"></p>
+    <p id="dealErr" class="err" role="alert"></p>
   </section>
 
   <footer>All or nothing, in one Stellar transaction. Testnet demo, no real money.</footer>
@@ -392,8 +676,118 @@ const TERMINAL = ['settled', 'failed', 'expired', 'cancelled'];
 const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 let deal = null, walletAddress = null, selectedAddress = null, prevStatus = null;
 let timer = null, pollTimer = null, busy = false;
+let prevSigned = new Set();
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function announce(msg) {
+  const el = $('liveStatus');
+  if (el) el.textContent = msg;
+}
+// Full address in 4 character chunks, so a human can actually
+// compare it against the wallet popup instead of skimming a blob.
+function addrChunks(addr) {
+  return esc(String(addr).replace(/(.{4})/g, '$1 ').trim());
+}
+// Merchant history: group links for deals created in this browser.
+// Link, title and total only. The admin token is never stored here.
+const HISTORY_KEY = 'snapsplit.deals.v1';
+function historyLoad() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(rows) ? rows.filter(r => r && r.link) : [];
+  } catch { return []; }
+}
+function historySave(entry) {
+  try {
+    const rows = historyLoad().filter(r => r.link !== entry.link);
+    rows.unshift(entry);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(rows.slice(0, 20)));
+  } catch { /* private mode: history is a convenience, not a promise */ }
+}
+function historyRemove(link) {
+  try {
+    localStorage.setItem(HISTORY_KEY,
+      JSON.stringify(historyLoad().filter(r => r.link !== link)));
+  } catch { /* same as above */ }
+  renderHistory();
+}
+// After creating a deal, a refresh should not lose it. The latest
+// stub comes back at the top of the form, link only, no admin token.
+function renderRestore() {
+  const box = $('restoreDeal');
+  if (!box) return;
+  const rows = historyLoad();
+  let dismissed = '';
+  try { dismissed = localStorage.getItem('snapsplit.dismissed') || ''; } catch {}
+  if (!rows.length || rows[0].link === dismissed) { box.innerHTML = ''; return; }
+  const r = rows[0];
+  box.innerHTML = '<div class="note good restore-box"><b>Your last deal is still here.</b> ' +
+    esc(r.title || 'Group deal') + ', ' + esc(r.total || '') + ' ' + esc(r.asset || '') +
+    ' total.<div class="link-box mono">' + esc(r.link) + '</div>' +
+    '<a href="' + esc(r.link) + '">Open the deal page</a> ' +
+    '<button class="ghost small" id="restoreCopy">Copy group link</button> ' +
+    '<button class="ghost small" id="restoreDismiss">Hide this</button>' +
+    '<p class="hint">Kept on this device only. The admin token is not stored, ' +
+    'so cancelling still needs the token you saved at creation.</p></div>';
+  $('restoreCopy').onclick = e => copyText(r.link, e.target);
+  $('restoreDismiss').onclick = () => {
+    try { localStorage.setItem('snapsplit.dismissed', r.link); } catch {}
+    box.innerHTML = '';
+  };
+}
+function renderHistory() {
+  const box = $('historyList');
+  if (!box) return;
+  const rows = historyLoad();
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty-stub">No stubs in the pocket yet. ' +
+      'Create a deal above and its group link will wait here on this device.</div>';
+    return;
+  }
+  box.innerHTML = rows.map((r, i) =>
+    '<div class="history-row"><span><span class="h-title">' +
+    esc(r.title || 'Group deal') + '</span><br><span class="h-meta">' +
+    esc(r.total || '') + ' ' + esc(r.asset || '') + ' total, created ' +
+    esc(r.when || '') + '</span></span>' +
+    '<span class="history-actions"><a href="' + esc(r.link) + '">Open deal</a>' +
+    '<button class="ghost small" data-hcopy="' + i + '">Copy link</button>' +
+    '<button class="ghost small" data-hremove="' + i + '">Remove</button></span></div>'
+  ).join('');
+  box.querySelectorAll('[data-hcopy]').forEach(btn =>
+    btn.onclick = e => copyText(rows[Number(btn.dataset.hcopy)].link, e.target));
+  box.querySelectorAll('[data-hremove]').forEach(btn =>
+    btn.onclick = () => historyRemove(rows[Number(btn.dataset.hremove)].link));
+}
+// SEP-7: a mobile wallet signs the exact deal XDR and POSTs the
+// signed envelope back to our callback, which merges it through the
+// same checks as every other signing path.
+function sep7Uri() {
+  if (!deal || !deal.unsignedXdr || !token) return null;
+  const callback = location.origin + '/api/deals/' +
+    encodeURIComponent(token) + '/sep7';
+  return 'web+stellar:tx?xdr=' + encodeURIComponent(deal.unsignedXdr) +
+    '&callback=' + encodeURIComponent('url:' + callback) +
+    '&network_passphrase=' + encodeURIComponent(TESTNET) +
+    '&msg=' + encodeURIComponent('SnapSplit: signing is not paying.');
+}
+function drawSep7Qr(uri) {
+  const box = $('sep7Qr');
+  if (!box || !window.SnapQR) return;
+  const qr = window.SnapQR(uri);
+  if (!qr) { box.innerHTML = ''; return; }
+  let rects = '';
+  for (let y = 0; y < qr.size; y++) {
+    for (let x = 0; x < qr.size; x++) {
+      if (qr.data[y * qr.size + x]) {
+        rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+      }
+    }
+  }
+  box.innerHTML = '<svg viewBox="0 0 ' + qr.size + ' ' + qr.size +
+    '" role="img" aria-label="QR code to sign this deal in a phone wallet" ' +
+    'shape-rendering="crispEdges"><rect width="' + qr.size + '" height="' +
+    qr.size + '" fill="#fff"/><g fill="#16261C">' + rects + '</g></svg>';
+}
 async function api(path, options) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
   const data = await res.json().catch(() => ({}));
@@ -475,7 +869,7 @@ function ringArcs(segments, gapScale) {
       arcs += '<path d="' + path + '" fill="none" stroke="#EFE8D6" ' +
         'stroke-width="20" stroke-linecap="butt"/>';
     }
-    arcs += '<path d="' + path + '" fill="none" stroke="' + SEG_COLORS[seg.state] +
+    arcs += '<path class="seg" data-seg="' + i + '" d="' + path + '" fill="none" stroke="' + SEG_COLORS[seg.state] +
       '" stroke-width="20" stroke-linecap="butt"' +
       (dashed ? ' stroke-dasharray="6 6"' : '') + '/>';
   });
@@ -517,9 +911,27 @@ if (!token) {
     $('namedFields').hidden = $('mode').value !== 'named';
     drawPreview();
   };
+  ['title', 'merchant', 'slots', 'shareEach', 'buyers', 'expiry', 'joinWindow']
+    .forEach(id => $(id).addEventListener('input', () => {
+      $(id).classList.remove('field-bad');
+      $(id).removeAttribute('aria-invalid');
+    }));
   ['slots', 'shareEach', 'buyers', 'asset'].forEach(id =>
     $(id).addEventListener('input', drawPreview));
   drawPreview();
+  renderHistory();
+  renderRestore();
+  document.querySelectorAll('#expiryChips button').forEach(btn => {
+    btn.onclick = () => {
+      $('expiry').value = btn.dataset.min;
+      document.querySelectorAll('#expiryChips button').forEach(b =>
+        b.classList.toggle('on', b === btn));
+    };
+  });
+  $('expiry').addEventListener('input', () => {
+    document.querySelectorAll('#expiryChips button').forEach(b =>
+      b.classList.toggle('on', b.dataset.min === $('expiry').value));
+  });
   $('createBtn').onclick = async () => {
     $('createErr').textContent = '';
     $('createBtn').disabled = true;
@@ -545,6 +957,13 @@ if (!token) {
       if (choice === 'USDC_XLM') body.payAsset = { code: 'XLM' };
       const created = await api('/api/deals', { method: 'POST', body: JSON.stringify(body) });
       const link = location.origin + created.dealPath;
+      historySave({
+        link, title: created.title || body.title || 'Group deal',
+        total: created.total, asset: created.asset.code,
+        when: new Date().toLocaleDateString([], { day: 'numeric', month: 'short' }),
+      });
+      renderHistory();
+      announce('Deal created. Your group link is ready.');
       $('createDone').innerHTML =
         '<div class="note good"><b>Your group link is ready.</b> ' +
         (created.mode === 'open'
@@ -560,7 +979,31 @@ if (!token) {
         '<button class="ghost small" id="copyAdmin">Copy admin token</button></div>';
       $('copyLink').onclick = e => copyText(link, e.target);
       $('copyAdmin').onclick = e => copyText(created.adminToken, e.target);
-    } catch (e) { $('createErr').textContent = e.message; }
+    } catch (e) {
+      const msg = String(e.message || 'something went wrong');
+      const fieldFor = [
+        [/merchant/i, 'merchant', 'Check the merchant address. It should start with G and be the full address, copied in one go.'],
+        [/open spots|slots/i, 'slots', 'Open spots must be between 2 and 19.'],
+        [/share/i, 'shareEach', 'Check the share each buyer pays. A plain number like 10 or 10.5 works.'],
+        [/buyer/i, 'buyers', 'Check the buyer lines. One per line: full G address, comma, share.'],
+        [/signing window/i, 'expiry', 'The signing window must be between 1 minute and 24 hours.'],
+        [/join window/i, 'joinWindow', 'The join window must be between 1 minute and 24 hours.'],
+        [/title/i, 'title', 'Keep the title short and plain.'],
+      ];
+      document.querySelectorAll('.field-bad').forEach(el =>
+        el.classList.remove('field-bad'));
+      let shown = msg;
+      for (const [re, id, friendly] of fieldFor) {
+        if (re.test(msg) && $(id)) {
+          shown = friendly;
+          $(id).classList.add('field-bad');
+          $(id).setAttribute('aria-invalid', 'true');
+          $(id).focus();
+          break;
+        }
+      }
+      $('createErr').textContent = shown + ' Nothing was created, fix it and try again.';
+    }
     $('createBtn').disabled = false;
     $('createBtn').textContent = 'Create deal and get the group link';
   };
@@ -594,6 +1037,14 @@ function drawPreview() {
     }
     while (shares.length < 2) shares.push(shares[0] > 0 ? shares[0] : 1);
   }
+  const tl = $('totalLine');
+  if (tl) {
+    tl.textContent = total
+      ? 'Total: ' + total + ' ' + assetCode + ', ' + count +
+        (count === 1 ? ' buyer' : ' buyers') +
+        (eachText ? ' at ' + eachText.replace(' each', '') + ' ' + assetCode + ' each' : '') + '.'
+      : 'Add spots and a share, the total shows here and on the ring.';
+  }
   const segments = shares.map((share, i) =>
     ({ state: 'waiting', share }));
   $('previewRing').innerHTML = ringSvg(segments,
@@ -616,7 +1067,11 @@ async function loadDeal() {
       pollTimer = null;
     }
   } catch (e) {
-    $('dealBody').innerHTML = '<p class="err">' + esc(e.message) + '</p>';
+    $('dealBody').innerHTML = '<p class="err" role="alert">This parchi did not open: ' +
+      esc(e.message) + '.</p><p>Group links are long and break if a chat app ' +
+      'cuts them. Copy the whole link in one go, or ask the merchant to send ' +
+      'it again. Nothing was charged, and no signature was taken.</p>' +
+      '<a class="btn-link" href="/">Go to the SnapSplit home page</a>';
   }
 }
 
@@ -710,7 +1165,8 @@ function render() {
       '<span><i style="background:#B0A284"></i>waiting</span>' +
       '<span><i style="background:#E8A317"></i>you</span></div>';
   }
-  if (d.title) html += '<div class="big deal-title">' + esc(d.title) + '</div>';
+  html += '<div class="title-from">Deal creator wrote</div>' +
+    '<h1 class="big deal-title">' + esc(d.title || 'Group deal') + '</h1>';
   html += '<div class="merchant-line mono">Merchant gets ' + esc(d.total) + ' ' +
     esc(d.asset.code) + ' \u00b7 ' + esc(d.merchant.slice(0, 4)) + '...' +
     esc(d.merchant.slice(-4)) + '</div>';
@@ -721,7 +1177,17 @@ function render() {
   // nobody claims a spot without seeing what it costs.
   const equalShare = d.buyers.every(b => b.share === d.buyers[0].share)
     ? d.buyers[0].share : null;
-  const shareShown = mine ? mine.share : (filling ? d.shareEach : equalShare);
+  const shareNums = d.buyers.map(b => parseFloat(b.share)).filter(isFinite);
+  const shareRange = (!equalShare && shareNums.length)
+    ? trimNum(Math.min(...shareNums)) + ' to ' + trimNum(Math.max(...shareNums))
+    : null;
+  const shareShown = mine ? mine.share
+    : (filling ? d.shareEach : (equalShare || shareRange));
+  const walletMine = walletAddress && mine && walletAddress === mine.address;
+  const shareLabel = walletMine ? 'Your share'
+    : mine ? 'Selected share'
+    : filling ? 'One spot pays'
+    : equalShare ? 'Each buyer pays' : 'Shares in this deal';
   if (shareShown && !TERMINAL.includes(d.status)) {
     let shareNote;
     if (filling && mine) {
@@ -735,14 +1201,18 @@ function render() {
         'and nobody is charged unless the whole group settles.';
     } else if (mine && mine.signed) {
       shareNote = 'You already signed. Nothing is charged until the whole group settles.';
+    } else if (!mine && shareRange && !filling) {
+      shareNote = 'Shares are not equal in this deal. Tap your row below so ' +
+        'the page shows your exact share before you connect anything. ' +
+        'Signing is not paying.';
     } else {
       shareNote = 'Signing is not paying. You are only charged if the whole group settles.';
     }
-    html += '<div class="share-card"><div class="lbl">Your share</div>' +
+    html += '<div class="share-card"><div class="lbl">' + shareLabel + '</div>' +
       '<div class="share-big">' + esc(shareShown) + ' ' + esc(d.asset.code) + '</div><p>' +
       (d.payAsset && mine && mine.payExpected ? 'You pay in XLM: about ' + esc(mine.payExpected) + ' XLM, never more than ' +
         esc(mine.payUpTo) + ' XLM. The merchant still receives exactly ' + esc(mine.share) + ' USDC.<br>' : '') +
-      shareNote + '</p><div class="fee-line">\u2713 Network fee \u2014 0 for you \u00b7 sponsor pays</div></div>';
+      shareNote + '</p><div class="fee-line">\u2713 Network fee: 0 for you. The coordinator sponsors it, and can raise it without a re-sign</div></div>';
   }
 
   let details = '<div class="section-lbl">Deal details</div>';
@@ -778,7 +1248,8 @@ function render() {
     const state = buyerState(d, b, mineAddr);
     const avatarCls = state === 'signed' ? ' signed'
       : state === 'mine' ? ' mine' : state === 'claimed' ? ' claimed' : '';
-    details += '<div class="row buyer-row' + (isMine ? ' mine' : '') + '" data-addr="' + esc(b.address) +
+    details += '<div class="row buyer-row' + (isMine ? ' mine' : '') + '" data-seg="' +
+      d.buyers.indexOf(b) + '" data-addr="' + esc(b.address) +
       '" role="button" tabindex="0" aria-label="This is me: ' +
       esc(b.address.slice(0, 8)) + '...' + esc(b.address.slice(-4)) +
       '" title="This is me"><span class="buyer-left">' +
@@ -798,15 +1269,25 @@ function render() {
     details += '<div class="note warn"><b>Before this can settle:</b><br>' +
       d.checks.problems.map(esc).join('<br>') + '</div>';
   }
+  const receipt = mine
+    ? '<br>Your receipt: your share was ' + esc(mine.share) + ' ' + esc(d.asset.code) +
+      (d.status === 'settled' ? ', paid in the transaction above.'
+        : ', and it was not charged.')
+    : '';
   if (d.status === 'settled') {
     details += '<div class="result good"><div class="headline">' + statusHeadline(d) + '</div>' +
-      'The merchant received ' + esc(d.total) + ' ' + esc(d.asset.code) + ' in one transaction.<br>' +
+      'The merchant received ' + esc(d.total) + ' ' + esc(d.asset.code) + ' in one transaction.' +
+      receipt + '<br>' +
       '<a href="' + esc(d.explorerUrl) + '" target="_blank" rel="noreferrer">See it on the explorer</a>' +
       '<span class="mono">' + esc(d.resultHash) + '</span></div>';
   } else if (d.status !== 'open' && !filling) {
     const cls = d.status === 'blocked' ? 'bad' : '';
+    const nextStep = d.status === 'blocked'
+      ? '<br><b>Next step:</b> fix the item named above, then press try settling again. Nobody has been charged.'
+      : '<br><b>Next step:</b> buyers need to do nothing, no balance moved. ' +
+        'The merchant can make a fresh deal and send a new link when the group is ready.';
     details += '<div class="result ' + cls + '"><div class="headline">' + statusHeadline(d) + '</div>' +
-      esc(d.statusReason || '') +
+      esc(d.statusReason || '') + receipt + nextStep +
       (d.explorerUrl ? '<br><a href="' + esc(d.explorerUrl) + '" target="_blank" rel="noreferrer">Explorer link</a>' : '') + '</div>';
   }
   $('dealBody').innerHTML = html;
@@ -822,6 +1303,40 @@ function render() {
   if (d.status === 'settled' && prevStatus && prevStatus !== 'settled') {
     animateRingClose(segments);
   }
+  // Segment and row light up together, both ways.
+  const ringWrap = document.querySelector('#dealBody .ring-wrap');
+  const segEls = document.querySelectorAll('#dealBody .ring-wrap path.seg');
+  const hot = (idx, on) => {
+    if (ringWrap) ringWrap.classList.toggle('dim', on);
+    segEls.forEach(el => el.classList.toggle('seg-hot', on && el.dataset.seg === idx));
+    document.querySelectorAll('.buyer-row').forEach(row =>
+      row.classList.toggle('seg-hot', on && row.dataset.seg === idx));
+  };
+  segEls.forEach(el => {
+    el.addEventListener('mouseenter', () => hot(el.dataset.seg, true));
+    el.addEventListener('mouseleave', () => hot(el.dataset.seg, false));
+  });
+  document.querySelectorAll('.buyer-row').forEach(row => {
+    row.addEventListener('mouseenter', () => hot(row.dataset.seg, true));
+    row.addEventListener('mouseleave', () => hot(row.dataset.seg, false));
+    row.addEventListener('focus', () => hot(row.dataset.seg, true));
+    row.addEventListener('blur', () => hot(row.dataset.seg, false));
+  });
+  // A signature that just landed sweeps its segment once.
+  const nowSigned = new Set(d.buyers.filter(b => b.signed && b.address)
+    .map(b => b.address));
+  if (prevSigned.size) {
+    d.buyers.forEach((b, i) => {
+      if (b.address && nowSigned.has(b.address) && !prevSigned.has(b.address)) {
+        const el = document.querySelector(
+          '#dealBody .ring-wrap path.seg[data-seg="' + i + '"]');
+        if (el) el.classList.add('just-signed');
+        announce('A buyer signed. ' + d.signedCount + ' of ' + d.buyerCount + ' signed.');
+      }
+    });
+  }
+  prevSigned = nowSigned;
+  if (prevStatus && prevStatus !== d.status) announce(statusHeadline(d));
   prevStatus = d.status;
   renderSignArea();
   clearInterval(timer);
@@ -836,7 +1351,9 @@ function render() {
 }
 
 function selectBuyer(address, refocus) {
-  selectedAddress = address;
+  // Tapping the same row again clears the selection, so the share
+  // card never claims a stranger's share is yours.
+  selectedAddress = selectedAddress === address && !walletAddress ? null : address;
   render();
   if (!refocus) return;
   // Re-rendering drops keyboard focus; put it back on the same row.
@@ -853,6 +1370,7 @@ function renderSignArea() {
   const prevJoin = $('joinAddr') ? $('joinAddr').value : '';
   const prevRelease = $('releaseAddr') ? $('releaseAddr').value : '';
   const pasteWasOpen = $('pasteDetails') ? $('pasteDetails').open : false;
+  const sep7WasOpen = $('sep7Details') ? $('sep7Details').open : false;
   const adminWasOpen = $('adminDetails') ? $('adminDetails').open : false;
   const hadFocus = document.activeElement && document.activeElement.id;
 
@@ -867,7 +1385,7 @@ function renderSignArea() {
       (deal.payAsset ? ' (paid in XLM, exact cap shown when the deal locks)' : '') +
       '. Joining closes ' + esc(expiryText()) + '. Claiming a spot is not paying ' +
       'and not signing. When the last spot is claimed the deal locks, then ' +
-      'everyone signs on a computer.</div>';
+      'everyone signs, on a computer with Varial or from a phone wallet over SEP-7.</div>';
     if (deal.status === 'locking') {
       html += '<p>Locking now. This page updates by itself.</p>';
     } else if (mine) {
@@ -882,13 +1400,16 @@ function renderSignArea() {
       if (!isMobile) {
         html += '<button id="connectBtn">Connect Varial wallet</button>' +
           '<p class="hint">Varial is a browser extension. It will ask to share your public address. ' +
-          'Connecting cannot move your money. Set Varial to Test Network first.</p>';
+          'Connecting cannot move your money. Set Varial to Test Network first. ' +
+          'No wallet yet? Get Varial at <a href="https://varialwallet.com" target="_blank" rel="noreferrer">varialwallet.com</a>, ' +
+          'and testnet funds from the <a href="https://laboratory.stellar.org/#account-creator?network=test" target="_blank" rel="noreferrer">Stellar Lab faucet</a>.</p>';
       } else {
         html += '<p>On this phone you can claim a spot with your wallet address. ' +
-          'Signing later happens on a computer with the Varial extension.</p>';
+          'Signing later happens on a computer with the Varial extension, or ' +
+          'from a phone wallet over SEP-7.</p>';
       }
       html += '<label for="joinAddr">Or claim with your wallet address</label>' +
-        '<input id="joinAddr" placeholder="G..." autocomplete="off">' +
+        '<input id="joinAddr" placeholder="G..." autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<p class="hint">Double-check this address is yours. The deal will ask this wallet to ' +
         'sign and pay its share. A wrong address takes a spot nobody can sign for, ' +
         'until the hold runs out or the merchant releases it.</p>' +
@@ -903,16 +1424,27 @@ function renderSignArea() {
     'before the window closes at ' + esc(expiryText()) + '. Keep your share in your wallet until it settles. ' +
     'Once everyone signs, this can settle any time before expiry, and a signature cannot be taken back.</div>';
 
+  const sep7 = sep7Uri();
   if (isMobile && !walletAddress) {
-    html += '<div class="note"><b>On this phone, this page is status only.</b><br>' +
+    html += '<div class="note"><b>Sign from this phone, or send yourself the link.</b><br>' +
       deal.signedCount + ' of ' + deal.buyerCount + ' signed. Signing closes ' + esc(expiryText()) + '.<br>' +
-      'To sign, open this same link on a computer with the Varial wallet extension. ' +
-      'Nothing is charged from this phone.</div>';
+      'A Stellar wallet app that supports SEP-7 can sign this exact deal and ' +
+      'send the signature back here. Check the amount and merchant in the ' +
+      'wallet against this page before you approve.</div>';
+    if (sep7) {
+      html += '<a class="btn-link" href="' + esc(sep7) + '">Sign in a mobile wallet (SEP-7)</a>' +
+        '<p class="hint">If no wallet app opens, your wallet may not support ' +
+        'SEP-7 links yet. Open this same link on a computer with the Varial ' +
+        'extension instead. Nothing is charged until the whole group settles.</p>';
+    }
+    html += '<button class="ghost" id="sendLinkBtn">Send this deal link to myself</button>';
   } else if (!walletAddress) {
     html += '<button id="connectBtn">Connect Varial wallet</button>' +
       '<p class="hint">Varial is a browser extension. It will ask to share your public address. ' +
-      'Connecting cannot move your money. No extension yet? Install Varial, set it to ' +
-      'Test Network, then come back to this link. The paste option below also works.</p>';
+      'Connecting cannot move your money. No extension yet? Install Varial from ' +
+      '<a href="https://varialwallet.com" target="_blank" rel="noreferrer">varialwallet.com</a>, set it to ' +
+      'Test Network, fund it from the <a href="https://laboratory.stellar.org/#account-creator?network=test" target="_blank" rel="noreferrer">Stellar Lab faucet</a>, ' +
+      'then come back to this link. The paste option below also works.</p>';
   } else if (!mine) {
     html += '<p class="err">This wallet is not part of this deal. Switch account in Varial, or check you opened the right link.</p>' +
       '<p class="mono">Connected: ' + esc(walletAddress) + '</p>';
@@ -928,9 +1460,24 @@ function renderSignArea() {
         'You can still sign now. Your money only moves when the whole group settles, ' +
         'and the fix can happen any time before the window closes.</div>';
     }
-    html += '<p>Your share: <b>' + esc(mine.share) + ' ' + esc(deal.asset.code) + '</b>' +
-      (deal.payAsset ? ', paid as up to ' + esc(mine.payUpTo) + ' XLM' : '') +
-      ' to the merchant above. Check the amount and address in the wallet popup too, they must match this page.</p>' +
+    html += '<div class="confirm-card"><div class="c-lbl">Check this before you sign</div>' +
+      '<div class="c-amount">' + esc(mine.share) + ' ' + esc(deal.asset.code) + '</div>' +
+      (deal.payAsset ? '<p>You pay in XLM: about ' + esc(mine.payExpected || '') +
+        ' XLM, never more than ' + esc(mine.payUpTo) + ' XLM. The merchant ' +
+        'receives exactly ' + esc(mine.share) + ' USDC.</p>' : '') +
+      '<div class="c-lbl">Merchant gets paid at this address</div>' +
+      '<div class="addr-chunks">' + addrChunks(deal.merchant) + '</div>' +
+      '<button class="ghost small" id="copyMerchant">Copy merchant address</button>' +
+      (deal.asset.issuer
+        ? '<div class="row"><span class="k">USDC issuer</span><span class="v mono">' +
+          esc(deal.asset.issuer) + '</span></div>' : '') +
+      '<div class="row"><span class="k">Network</span><span class="v">Stellar Testnet</span></div>' +
+      '<div class="row"><span class="k">Signing closes</span><span class="v">' + esc(expiryText()) + '</span></div>' +
+      '<div class="row"><span class="k">Network fee for you</span><span class="v">0, coordinator sponsors it</span></div>' +
+      '<p><b>A signature cannot be taken back.</b> Once everyone signs, this ' +
+      'can settle any time before the window closes. Signing is not paying: ' +
+      'you are only charged if the whole group settles. The amount and ' +
+      'address in the wallet popup must match this card.</p></div>' +
       '<button id="signBtn">Sign my ' + esc(mine.share) + ' ' + esc(deal.asset.code) + ' share</button>';
   }
 
@@ -943,9 +1490,37 @@ function renderSignArea() {
   }
 
   }
+  const sep7Now = sep7Uri();
+  if (deal.unsignedXdr && sep7Now && !isMobile) {
+    const qrFits = sep7Now.length <= 2050;
+    html += '<details id="sep7Details"><summary>Sign with a phone wallet (SEP-7' +
+      (qrFits ? ' QR' : '') + ')</summary>' +
+      '<p>Scan with a Stellar wallet app that supports SEP-7. The wallet signs ' +
+      'this exact deal and sends the signature back here by itself. Check the ' +
+      'amount and merchant in the wallet against this page.</p>' +
+      (qrFits
+        ? '<div class="sep7-qr" id="sep7Qr"></div>'
+        : '<p class="hint">This deal link is long, so a QR code would be too ' +
+          'dense to scan reliably. Copy the SEP-7 link to your phone instead.</p>') +
+      '<button class="ghost" id="copySep7">Copy SEP-7 signing link</button></details>';
+  }
   if (deal.unsignedXdr) {
-  html += '<details id="pasteDetails"><summary>Sign another way (paste a signed transaction)</summary>' +
-    '<p>On a computer you can also sign the transaction below in any Stellar wallet and paste the signed result back.</p>' +
+  const mineSel = (walletAddress || selectedAddress) &&
+    deal.buyers.find(b => b.address === (walletAddress || selectedAddress));
+  html += '<details id="pasteDetails"><summary>Advanced: sign another way (paste a signed transaction)</summary>' +
+    '<div class="note warn"><b>Read this first.</b> Only paste a signed ' +
+    'transaction you made yourself, in a wallet you trust, for this deal. ' +
+    'A signed transaction is a signature, and a signature cannot be taken ' +
+    'back. Never paste a secret key here, it starts with S and this page ' +
+    'will never ask for one.</div>' +
+    '<p><b>What this transaction does:</b> ' + deal.buyerCount +
+    ' payment operations in one Stellar testnet transaction, ' +
+    esc(deal.total) + ' ' + esc(deal.asset.code) + ' total to the merchant ' +
+    esc(deal.merchant.slice(0, 4)) + '...' + esc(deal.merchant.slice(-4)) +
+    (mineSel ? '. Your share in it is ' + esc(mineSel.share) + ' ' +
+      esc(deal.asset.code) + '.' : '. Tap your row above to see your share.') +
+    ' Signing closes ' + esc(expiryText()) +
+    '. If your wallet shows a different amount, merchant or network, stop.</p>' +
     '<label for="xdrOut">Transaction to sign (XDR)</label><textarea id="xdrOut" readonly>' + esc(deal.unsignedXdr) + '</textarea>' +
     '<label for="xdrIn">Signed transaction (XDR)</label><textarea id="xdrIn"></textarea>' +
     '<button class="ghost" id="pasteBtn">Send signed transaction</button></details>';
@@ -956,10 +1531,10 @@ function renderSignArea() {
     '</summary>' +
     '<p>Cancelling kills every collected signature. Nobody is charged. ' +
     'Paste the admin token from when the deal was created.</p>' +
-    '<label for="adminIn">Admin token</label><input id="adminIn" autocomplete="off">' +
+    '<label for="adminIn">Admin token</label><input id="adminIn" type="password" autocomplete="off">' +
     (deal.status === 'filling'
       ? '<label for="releaseAddr">Release this claimed address (frees the spot)</label>' +
-        '<input id="releaseAddr" placeholder="G..." autocomplete="off">' +
+        '<input id="releaseAddr" placeholder="G..." autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<button class="ghost" id="releaseBtn">Release spot</button>'
       : '') +
     '<button class="ghost" id="cancelBtn">Cancel deal</button></details>';
@@ -970,6 +1545,7 @@ function renderSignArea() {
   if ($('joinAddr')) $('joinAddr').value = prevJoin;
   if ($('releaseAddr')) $('releaseAddr').value = prevRelease;
   if ($('pasteDetails')) $('pasteDetails').open = pasteWasOpen;
+  if ($('sep7Details')) $('sep7Details').open = sep7WasOpen;
   if ($('adminDetails')) $('adminDetails').open = adminWasOpen;
   if (hadFocus && $(hadFocus) &&
       ['xdrIn', 'adminIn', 'joinAddr', 'releaseAddr'].includes(hadFocus)) {
@@ -979,6 +1555,17 @@ function renderSignArea() {
   const retry = $('retryBtn'), check = $('checkBtn'), cancel = $('cancelBtn');
   const join = $('joinBtn'), joinAddr = $('joinAddrBtn');
   const release = $('releaseBtn'), lock = $('lockBtn');
+  if ($('sep7Qr') && sep7Uri()) drawSep7Qr(sep7Uri());
+  if ($('copyMerchant')) $('copyMerchant').onclick = e => copyText(deal.merchant, e.target);
+  if ($('copySep7')) $('copySep7').onclick = e => copyText(sep7Uri() || '', e.target);
+  if ($('sendLinkBtn')) $('sendLinkBtn').onclick = async e => {
+    const link = location.href;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'SnapSplit deal', url: link }); return; }
+      catch { /* user closed the sheet, fall through to copy */ }
+    }
+    copyText(link, e.target);
+  };
   if (connect) connect.onclick = connectWallet;
   if (sign) sign.onclick = signWithWallet;
   if (join) join.onclick = () => joinDeal(walletAddress, join);
@@ -987,8 +1574,15 @@ function renderSignArea() {
     { adminToken: $('adminIn').value.trim(), address: $('releaseAddr').value.trim() },
     release, 'Releasing...');
   if (lock) lock.onclick = () => postAction('/lock', {}, lock, 'Locking...');
-  if (paste) paste.onclick = () => postAction('/sign',
-    { signedXdr: $('xdrIn').value.trim() }, paste, 'Sending signature...');
+  if (paste) paste.onclick = () => {
+    const value = $('xdrIn').value.trim();
+    if (/^S[A-Z2-7]{55}$/.test(value)) {
+      $('dealErr').textContent = 'That looks like a secret key. Never paste ' +
+        'it anywhere. This box only takes a signed transaction, and nothing was sent.';
+      return;
+    }
+    postAction('/sign', { signedXdr: value }, paste, 'Sending signature...');
+  };
   if (retry) retry.onclick = () => postAction('/submit', {}, retry, 'Settling...');
   if (check) check.onclick = () => postAction('/preflight', {}, check, 'Checking...');
   if (cancel) cancel.onclick = () => {

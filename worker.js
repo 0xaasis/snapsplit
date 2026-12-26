@@ -19,7 +19,7 @@
 // already used on chain. Testnet only, same as everything else here.
 import { Buffer } from 'node:buffer';
 import { DealStore, DealError, TERMINAL } from './lib/deals.js';
-import { Keypair, Asset, server as horizon } from './lib/stellar.js';
+import { Keypair, Asset, TransactionBuilder, PASSPHRASE, server as horizon } from './lib/stellar.js';
 import indexHtml from './public/index.html';
 
 const MAX_TOKEN_CHARS = 20000;
@@ -45,7 +45,7 @@ function rateLimited(key, max, windowMs) {
 // ---- deal state <-> plain row, same shape lib/deals.js saves to disk
 
 function dealToRow(d) {
-  return {
+  const row = {
     id: d.id, title: d.title, merchant: d.merchant,
     mode: d.mode || 'named',
     slots: d.slots || d.buyers.length,
@@ -69,6 +69,7 @@ function dealToRow(d) {
     assetCode: d.assetCode, assetIssuer: d.assetIssuer,
     payWithXlm: d.payWithXlm,
     coordinatorPublic: d.coordinatorPublic,
+    coordinatorSequence: d.coordinatorSequence || null,
     // Secret only while the deal can still settle, and only inside
     // the encrypted link. Terminal deals never carry it again.
     coordinatorSecret: (!TERMINAL.includes(d.status) && d.coordinator)
@@ -82,6 +83,21 @@ function dealToRow(d) {
     adminHash: d.adminHash, checks: d.checks,
     terminalAt: d.terminalAt || null,
   };
+  // Null and false fields carry no information and the link is long
+  // enough already. rowToDeal and publicView treat missing as empty.
+  for (const k of Object.keys(row)) {
+    if (row[k] === null || row[k] === false) delete row[k];
+  }
+  row.buyers = row.buyers.map(b => {
+    const out = { ...b };
+    for (const k of Object.keys(out)) {
+      if (out[k] === null || (Array.isArray(out[k]) && !out[k].length)) {
+        delete out[k];
+      }
+    }
+    return out;
+  });
+  return row;
 }
 
 function rowToDeal(row) {
@@ -129,24 +145,38 @@ function tokenKey(secret) {
 async function sealRow(secret, row) {
   const key = await tokenKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plain = new TextEncoder().encode(JSON.stringify(row));
+  // v2 compresses before encrypting. Deal links were about 2500
+  // characters, too long for a SEP-7 QR code a phone can scan.
+  // Compression brings a small deal's link under half that. The
+  // encryption and tamper check are unchanged.
+  const json = new TextEncoder().encode(JSON.stringify(row));
+  const stream = new Blob([json]).stream()
+    .pipeThrough(new CompressionStream('deflate'));
+  const plain = new Uint8Array(await new Response(stream).arrayBuffer());
   const sealed = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('snapsplit-deal-v1') },
+    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('snapsplit-deal-v2') },
     key, plain);
   const bytes = Buffer.concat([Buffer.from(iv), Buffer.from(sealed)]);
-  return 'v1.' + bytes.toString('base64url');
+  return 'v2.' + bytes.toString('base64url');
 }
 
 async function openToken(secret, token) {
   if (typeof token !== 'string' || token.length > MAX_TOKEN_CHARS ||
-      !token.startsWith('v1.')) return null;
+      !(token.startsWith('v1.') || token.startsWith('v2.'))) return null;
+  const version = token.slice(0, 2);
   try {
     const bytes = Buffer.from(token.slice(3), 'base64url');
     const key = await tokenKey(secret);
-    const plain = await crypto.subtle.decrypt(
+    const opened = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: bytes.subarray(0, 12),
-        additionalData: new TextEncoder().encode('snapsplit-deal-v1') },
+        additionalData: new TextEncoder().encode('snapsplit-deal-' + version) },
       key, bytes.subarray(12));
+    let plain = opened;
+    if (version === 'v2') {
+      const stream = new Blob([opened]).stream()
+        .pipeThrough(new DecompressionStream('deflate'));
+      plain = await new Response(stream).arrayBuffer();
+    }
     const row = JSON.parse(new TextDecoder().decode(plain));
     if (!row || typeof row.id !== 'string' || !Array.isArray(row.buyers)) return null;
     return row;
@@ -174,6 +204,64 @@ function snapshot(deal) {
 
 const STATUS_RANK = { filling: 0, locking: 1, open: 2, blocked: 3 };
 
+function amountToStroops(text) {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(text || ''));
+  if (!m) return null;
+  return BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0'));
+}
+function assetMatches(asset, deal) {
+  if (!asset) return false;
+  if (deal.assetCode === 'XLM') return asset.isNative();
+  return !asset.isNative() && asset.getCode() === deal.assetCode &&
+    asset.getIssuer() === deal.assetIssuer;
+}
+// A locked transaction adopted from the merge cache must be exactly
+// this deal: same coordinator, sequence, memo, buyers, shares,
+// merchant and asset. Anything else is ignored, never adopted.
+function adoptedTxMatches(deal, row) {
+  try {
+    if (!row.unsignedXdr || !row.canonicalHash || !row.txSequence) return false;
+    if (row.coordinatorPublic !== deal.coordinatorPublic) return false;
+    const tx = TransactionBuilder.fromXDR(row.unsignedXdr, PASSPHRASE);
+    if (tx.source !== deal.coordinatorPublic) return false;
+    if (String(tx.sequence) !== String(row.txSequence)) return false;
+    if (deal.coordinatorSequence != null &&
+        BigInt(tx.sequence) !== BigInt(deal.coordinatorSequence) + 1n) return false;
+    if (Buffer.from(tx.hash()).toString('hex') !== row.canonicalHash) return false;
+    if (!tx.memo || tx.memo.type !== 'text' ||
+        tx.memo.value !== 'snapsplit:' + deal.id.slice(0, 18)) return false;
+    if (tx.operations.length !== deal.buyers.length) return false;
+    // Every claimed buyer in the cached row must be a buyer here, in
+    // the same seat, or the terms are not this deal's terms.
+    for (let i = 0; i < deal.buyers.length; i++) {
+      const cached = row.buyers[i];
+      const mine = deal.buyers[i];
+      const addr = mine.address || (cached && cached.address);
+      if (!addr) return false;
+      if (cached && cached.address && mine.address &&
+          cached.address !== mine.address) return false;
+      if (!cached || String(cached.shareStroops) !== mine.shareStroops.toString()) {
+        return false;
+      }
+      const op = tx.operations[i];
+      if (op.source !== addr || op.destination !== deal.merchant) return false;
+      if (deal.payWithXlm) {
+        if (op.type !== 'pathPaymentStrictReceive') return false;
+        if (!assetMatches(op.destAsset, deal)) return false;
+        if (amountToStroops(op.destAmount) !== mine.shareStroops) return false;
+        if (!op.sendAsset || !op.sendAsset.isNative()) return false;
+        if (cached.sendMaxStroops &&
+            amountToStroops(op.sendMax) !== BigInt(cached.sendMaxStroops)) return false;
+      } else {
+        if (op.type !== 'payment') return false;
+        if (!assetMatches(op.asset, deal)) return false;
+        if (amountToStroops(op.amount) !== mine.shareStroops) return false;
+      }
+    }
+    return true;
+  } catch { return false; }
+}
+
 function mergeState(deal, state) {
   if (!state) return;
   // Open spots claimed in this region show up on older copies of the
@@ -193,18 +281,38 @@ function mergeState(deal, state) {
     // Once the group filled and locked somewhere, the transaction
     // fields from that lock are the deal. Older filling links adopt
     // them instead of building a second transaction.
-    if (state.row.unsignedXdr && !deal.unsignedXdr) {
+    if (state.row.unsignedXdr && !deal.unsignedXdr &&
+        adoptedTxMatches(deal, state.row)) {
       deal.unsignedXdr = state.row.unsignedXdr;
       deal.canonicalHash = state.row.canonicalHash
         ? Buffer.from(state.row.canonicalHash, 'hex') : null;
       deal.coordinatorPublic = state.row.coordinatorPublic;
       deal.txSequence = state.row.txSequence;
       deal.expiresAt = state.row.expiresAt;
+      state.row.buyers.forEach((sb, i) => {
+        if (!deal.buyers[i].address && sb.address) {
+          deal.buyers[i].address = sb.address;
+          deal.buyers[i].sendMaxStroops = sb.sendMaxStroops
+            ? BigInt(sb.sendMaxStroops) : deal.buyers[i].sendMaxStroops;
+          deal.buyers[i].quoteStroops = sb.quoteStroops
+            ? BigInt(sb.quoteStroops) : deal.buyers[i].quoteStroops;
+        }
+      });
     }
   }
   for (const b of deal.buyers) {
-    if (!b.signature && b.address && state.sigs && state.sigs[b.address]) {
-      b.signature = Buffer.from(state.sigs[b.address], 'base64');
+    if (!b.signature && b.address && state.sigs && state.sigs[b.address] &&
+        deal.canonicalHash) {
+      // A cached signature is only merged after it verifies against
+      // this buyer and this deal's canonical hash. Cache contents
+      // are never trusted on their own say-so.
+      try {
+        const sig = Buffer.from(state.sigs[b.address], 'base64');
+        if (sig.length === 64 &&
+            Keypair.fromPublicKey(b.address).verify(deal.canonicalHash, sig)) {
+          b.signature = sig;
+        }
+      } catch { /* unverifiable cached signature: ignore it */ }
     }
   }
   if (!TERMINAL.includes(deal.status) && !TERMINAL.includes(state.status) &&
@@ -231,12 +339,43 @@ function stateKey(origin, id) {
   return new Request(origin + '/__state/' + id);
 }
 
-async function readState(origin, id) {
+let macKeyPromise = null;
+function macKey(secret) {
+  if (!macKeyPromise) {
+    macKeyPromise = (async () => {
+      const digest = await crypto.subtle.digest(
+        'SHA-256', new TextEncoder().encode(secret + ':snapsplit-state-v1'));
+      return crypto.subtle.importKey('raw', digest,
+        { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+    })();
+  }
+  return macKeyPromise;
+}
+async function signState(secret, state) {
+  const { mac, ...unsigned } = state;
+  const sig = await crypto.subtle.sign('HMAC', await macKey(secret),
+    new TextEncoder().encode(JSON.stringify(unsigned)));
+  return { ...unsigned, mac: Buffer.from(sig).toString('base64url') };
+}
+async function stateMacOk(secret, state) {
+  if (!state || typeof state.mac !== 'string') return false;
+  const { mac, ...unsigned } = state;
+  try {
+    return await crypto.subtle.verify('HMAC', await macKey(secret),
+      Buffer.from(mac, 'base64url'),
+      new TextEncoder().encode(JSON.stringify(unsigned)));
+  } catch { return false; }
+}
+
+async function readState(origin, id, secret) {
   if (memoryState.has(id)) return memoryState.get(id);
   try {
     const hit = await caches.default.match(stateKey(origin, id));
     if (hit) {
       const state = await hit.json();
+      // Unsigned or tampered cache state is dropped. The encrypted
+      // link remains the source of truth.
+      if (!(await stateMacOk(secret, state))) return null;
       memoryState.set(id, state);
       return state;
     }
@@ -244,14 +383,14 @@ async function readState(origin, id) {
   return null;
 }
 
-function writeState(ctx, origin, deal) {
-  const state = snapshot(deal);
+async function writeState(ctx, origin, deal, secret) {
+  const state = await signState(secret, snapshot(deal));
   if (memoryState.size > 500) memoryState.clear();
   memoryState.set(deal.id, state);
   try {
     const res = new Response(JSON.stringify(state), {
       headers: { 'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=86400' },
+        'Cache-Control': 'private, max-age=86400' },
     });
     ctx.waitUntil(caches.default.put(stateKey(origin, deal.id), res)
       .catch(() => {}));
@@ -284,9 +423,9 @@ function send(status, body, type = 'application/json') {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
-        "default-src 'none'; script-src 'unsafe-inline' https://esm.sh; " +
+        "default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
         "style-src 'unsafe-inline'; connect-src 'self' https://esm.sh; " +
-        "img-src 'self' data:; base-uri 'none'; form-action 'none'; " +
+        "img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; " +
         "frame-ancestors 'none'",
       'Cache-Control': 'no-store',
     },
@@ -297,6 +436,12 @@ async function readBody(request) {
   const text = await request.text();
   if (text.length > 16384) throw new DealError(413, 'request too large');
   if (!text) return {};
+  // SEP-7 wallets POST the signed XDR back as a form field.
+  if ((request.headers.get('content-type') || '')
+      .includes('application/x-www-form-urlencoded')) {
+    const form = new URLSearchParams(text);
+    return { xdr: form.get('xdr') || form.get('signedXdr') || '' };
+  }
   try { return JSON.parse(text); }
   catch { throw new DealError(400, 'body must be JSON'); }
 }
@@ -318,8 +463,8 @@ export default {
           (url.pathname === '/' || url.pathname === '/deal')) {
         return send(200, indexHtml, 'text/html; charset=utf-8');
       }
-      if (request.method === 'GET' &&
-          url.pathname === '/snapsplit-demo-90s.mp4' && env.ASSETS) {
+      if (request.method === 'GET' && env.ASSETS &&
+          ['/snapsplit-demo-90s.mp4', '/og.png', '/qr.js'].includes(url.pathname)) {
         return env.ASSETS.fetch(request);
       }
       if (request.method === 'GET' && url.pathname === '/health') {
@@ -335,7 +480,7 @@ export default {
           return send(429, { error: 'too many deals from this address, try later' });
         }
         const { deal, adminToken } = await store.create(await readBody(request));
-        writeState(ctx, url.origin, deal);
+        await writeState(ctx, url.origin, deal, secret);
         const token = await sealRow(secret, dealToRow(deal));
         return send(201, {
           ...store.publicView(deal),
@@ -344,7 +489,7 @@ export default {
         });
       }
 
-      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock))?$/);
+      const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock|sep7))?$/);
       if (match) {
         let tokenText;
         try { tokenText = decodeURIComponent(match[1]); }
@@ -358,7 +503,7 @@ export default {
         }
         const deal = rowToDeal(row);
         store.deals.set(deal.id, deal);
-        mergeState(deal, await readState(url.origin, deal.id));
+        mergeState(deal, await readState(url.origin, deal.id, secret));
         store.refreshExpiry(deal, false);
         const action = match[3];
         const before = snapshot(deal);
@@ -381,6 +526,21 @@ export default {
           }
           await reconcileSettled(store, deal);
           extra = { signedBy: buyer.address, duplicate };
+        } else if (request.method === 'POST' && action === 'sep7') {
+          // SEP-7 callback from a mobile wallet. Same merge path as
+          // the paste box: addSignature checks hash and signer, and
+          // submits when the last signature lands.
+          if (rateLimited(`sign:${ip}`, LIMITS.signPerMinute, 60000)) {
+            return send(429, { error: 'too many signature attempts, slow down' });
+          }
+          const body = bodyObject(await readBody(request));
+          const { buyer, duplicate } = await store.addSignature(deal, body.xdr || body.signedXdr);
+          if (!TERMINAL.includes(deal.status) &&
+              store.signedCount(deal) === deal.buyers.length) {
+            await store.submit(deal);
+          }
+          await reconcileSettled(store, deal);
+          extra = { signedBy: buyer.address, duplicate, via: 'sep7-callback' };
         } else if (request.method === 'POST' && action === 'preflight') {
           if (rateLimited(`preflight:${ip}`, LIMITS.preflightPerMinute, 60000)) {
             return send(429, { error: 'too many checks, slow down' });
@@ -432,7 +592,7 @@ export default {
 
         const after = snapshot(deal);
         const changed = JSON.stringify(before) !== JSON.stringify(after);
-        if (changed || action) writeState(ctx, url.origin, deal);
+        if (changed || action) await writeState(ctx, url.origin, deal, secret);
         const view = { ...store.publicView(deal), ...extra };
         // Hand back the newest link after every action, and on a view
         // that merged newer state, so the address bar always carries
