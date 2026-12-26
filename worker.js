@@ -22,6 +22,8 @@ import { DealStore, DealError, TERMINAL } from './lib/deals.js';
 import { Keypair, Asset, TransactionBuilder, PASSPHRASE, server as horizon } from './lib/stellar.js';
 import indexHtml from './public/index.html';
 import { prepareSorobanDeal, submitSorobanDeal, SorobanModeError } from './lib/sorobanMode.js';
+import { relayPasskeyDeploy, preparePasskeyTestDeal, PasskeyRelayError } from './lib/passkeyRelay.js';
+import x402 from './lib/x402.js';
 
 const MAX_TOKEN_CHARS = 20000;
 
@@ -415,17 +417,20 @@ async function reconcileSettled(store, deal) {
 
 // ---- http layer, mirrors server.js
 
-function send(status, body, type = 'application/json') {
+function send(status, body, type = 'application/json', extraHeaders = {}) {
   return new Response(type === 'application/json' ? JSON.stringify(body) : body, {
     status,
     headers: {
+      ...extraHeaders,
       'Content-Type': type,
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Content-Security-Policy':
         "default-src 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; " +
-        "style-src 'unsafe-inline'; connect-src 'self' https://esm.sh; " +
+        "style-src 'unsafe-inline'; connect-src 'self' https://esm.sh " +
+        "https://soroban-testnet.stellar.org https://testnet.mercurydata.app " +
+        "https://friendbot.stellar.org https://horizon-testnet.stellar.org; " +
         "img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; " +
         "frame-ancestors 'none'",
       'Cache-Control': 'no-store',
@@ -500,6 +505,117 @@ export default {
           ? await prepareSorobanDeal(body, secret)
           : await submitSorobanDeal(body, secret);
         return send(200, out);
+      }
+      // Passkey smart wallet, hosted mirror of server.js: narrow
+      // deploy relay plus the one-tap test deal.
+      if (request.method === 'POST' && url.pathname === '/api/passkey/relay') {
+        if (rateLimited(`passkey-relay:${ip}`, 10, 3600000)) {
+          return send(429, { success: false, error: 'too many wallet creations from this address, try later' });
+        }
+        const body = bodyObject(await readBody(request));
+        return send(200, await relayPasskeyDeploy(body));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/passkey/test-deal') {
+        if (rateLimited(`soroban:${ip}`, LIMITS.submitPerMinute, 60000)) {
+          return send(429, { error: 'too many soroban attempts, slow down' });
+        }
+        const body = bodyObject(await readBody(request));
+        return send(200, await preparePasskeyTestDeal(body, secret));
+      }
+      // x402-style agent deals, hosted mirror of server.js. The deal
+      // token is the encrypted link itself, so every answer carries
+      // the newest agentPath and dealPath, same rule as the group
+      // link: use the latest one you were handed.
+      const agentReply = async (deal, extra = {}) => {
+        const view = store.publicView(deal);
+        const token = await sealRow(secret, dealToRow(deal));
+        const agentPath = `/api/agent/deals/${token}`;
+        const body = {
+          ...view, ...extra, agentPath, dealPath: `/deal?t=${token}`,
+        };
+        if (TERMINAL.includes(deal.status)) {
+          const receipt = x402.paymentResponse(deal, view);
+          return send(deal.status === 'settled' ? 200 : 410,
+            { ...body, x402: receipt }, 'application/json',
+            { 'PAYMENT-RESPONSE': x402.encodeHeader(receipt) });
+        }
+        const required = x402.paymentRequired(deal, view, {
+          resourceUrl: url.origin + agentPath,
+          approveUrl: url.origin + agentPath + '/approve',
+          error: store.signedCount(deal) === deal.buyers.length
+            ? (deal.statusReason ||
+              'Every buyer approved, settlement needs a retry: POST ' +
+              'the settle action on the newest agentPath')
+            : undefined,
+        });
+        const status = store.signedCount(deal) === deal.buyers.length
+          ? 409 : 402;
+        return send(status, { ...body, x402: required },
+          'application/json',
+          { 'PAYMENT-REQUIRED': x402.encodeHeader(required) });
+      };
+      if (request.method === 'POST' && url.pathname === '/api/agent/deals') {
+        if (rateLimited(`create:${ip}`, LIMITS.createPerHour, 3600000)) {
+          return send(429, { error: 'too many deals from this address, try later' });
+        }
+        const body = bodyObject(await readBody(request));
+        x402.checkAgentDealInput(body);
+        const { deal, adminToken } = await store.create(body);
+        await writeState(ctx, url.origin, deal, secret);
+        return agentReply(deal, { adminToken });
+      }
+      const agentMatch = url.pathname.match(
+        /^\/api\/agent\/deals\/([^/]+)(\/(approve|settle))?$/);
+      if (agentMatch) {
+        let tokenText;
+        try { tokenText = decodeURIComponent(agentMatch[1]); }
+        catch { return send(400, { error: 'deal link is malformed' }); }
+        const row = await openToken(secret, tokenText);
+        if (!row) {
+          if (rateLimited(`bad:${ip}`, LIMITS.badTokenPerMinute, 60000)) {
+            return send(429, { error: 'too many attempts, slow down' });
+          }
+          return send(404, { error: 'deal not found' });
+        }
+        const deal = rowToDeal(row);
+        store.deals.set(deal.id, deal);
+        mergeState(deal, await readState(url.origin, deal.id, secret));
+        store.refreshExpiry(deal, false);
+        const action = agentMatch[3];
+        let extra = {};
+        if (request.method === 'GET' && !action) {
+          // Just the 402 or the receipt, nothing to merge.
+        } else if (request.method === 'POST' && action === 'approve') {
+          if (rateLimited(`sign:${ip}`, LIMITS.signPerMinute, 60000)) {
+            return send(429, { error: 'too many signature attempts, slow down' });
+          }
+          const body = bodyObject(await readBody(request));
+          const signedXdr = x402.parseApproval(
+            request.headers.get('payment-signature') ||
+            request.headers.get('x-payment'), body);
+          const { buyer, duplicate } =
+            await store.addSignature(deal, signedXdr);
+          if (!TERMINAL.includes(deal.status) &&
+              store.signedCount(deal) === deal.buyers.length) {
+            await store.submit(deal);
+          }
+          await reconcileSettled(store, deal);
+          extra = { signedBy: buyer.address, duplicate };
+        } else if (request.method === 'POST' && action === 'settle') {
+          if (rateLimited(`submit:${ip}`, LIMITS.submitPerMinute, 60000)) {
+            return send(429, { error: 'too many submit attempts, slow down' });
+          }
+          await readBody(request).catch(() => ({}));
+          if (!TERMINAL.includes(deal.status) &&
+              store.signedCount(deal) === deal.buyers.length) {
+            await store.submit(deal);
+          }
+          await reconcileSettled(store, deal);
+        } else {
+          return send(404, { error: 'not found' });
+        }
+        if (action) await writeState(ctx, url.origin, deal, secret);
+        return agentReply(deal, extra);
       }
       const match = url.pathname.match(/^\/api\/deals\/([^/]+)(\/(sign|submit|cancel|preflight|join|release|lock|sep7))?$/);
       if (match) {
@@ -619,7 +735,8 @@ export default {
       }
       return send(404, { error: 'not found' });
     } catch (e) {
-      if (e instanceof DealError || e instanceof SorobanModeError) {
+      if (e instanceof DealError || e instanceof SorobanModeError ||
+          e instanceof PasskeyRelayError || e instanceof x402.X402Error) {
         return send(e.status, { error: e.message });
       }
       console.error('worker error:', e.message);

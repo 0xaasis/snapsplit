@@ -573,6 +573,33 @@
       </div>
     </section>
 
+    <section class="strip" aria-labelledby="passkeyH">
+      <h2 id="passkeyH">Passkey wallet, no seed phrase</h2>
+      <p class="strip-lead">A smart wallet on Stellar testnet that your phone
+      passkey controls. Fingerprint, face, or PIN signs. There is no seed
+      phrase to write down and no wallet app to install. The passkey stays
+      on your device, this page never sees it.</p>
+      <div class="card">
+        <p><b>Test it in two taps.</b></p>
+        <p class="hint">1. Tap create and approve the passkey prompt. Your
+        wallet is deployed and funded with testnet XLM, free.<br>
+        2. Tap the group test and approve once more. You pay 1 XLM from the
+        passkey wallet, a labelled demo buyer pays 1 XLM, and a throwaway
+        testnet merchant gets 2 XLM in one contract call. If either side
+        does not sign, nobody pays. Testnet only, no real money.</p>
+        <p id="pkStatus" aria-live="polite">No passkey wallet connected on this device yet.</p>
+        <p id="pkAddr" class="mono"></p>
+        <button id="pkCreate">Create passkey wallet</button>
+        <button class="ghost" id="pkConnect">Connect existing passkey</button>
+        <button id="pkTest" hidden>Run the group test (pay 1 testnet XLM)</button>
+        <p id="pkResult" aria-live="polite"></p>
+        <p class="hint">Already have a deal link? Open it on this phone,
+        claim a spot with the passkey wallet, and sign your share in the
+        Soroban panel when the group is full. Classic wallet signing above
+        stays the default for normal G accounts.</p>
+      </div>
+    </section>
+
     <section class="strip" aria-labelledby="proofH">
       <h2 id="proofH">Proof, then the pitch</h2>
       <p class="strip-lead">Real testnet deals, run through this same page and API.
@@ -1416,7 +1443,11 @@ function renderSignArea() {
           'Signing later happens on a computer with the Varial extension, or ' +
           'from a phone wallet over SEP-7.</p>';
       }
-      html += '<label for="joinAddr">Or claim with your wallet address</label>' +
+      html += '<button class="ghost" id="pkClaimBtn">Claim spot with a passkey wallet</button>' +
+        '<p class="hint">No seed phrase, no wallet app. Your phone passkey ' +
+        'creates or opens a smart wallet, claims this spot, and signs your ' +
+        'share here when the group is full.</p>' +
+        '<label for="joinAddr">Or claim with your wallet address</label>' +
         '<input id="joinAddr" placeholder="G..." autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<p class="hint">Double-check this address is yours. The deal will ask this wallet to ' +
         'sign and pay its share. A wrong address takes a spot nobody can sign for, ' +
@@ -1549,7 +1580,10 @@ function renderSignArea() {
       '<p>Same group, same shares. Each buyer signs only their own ' +
       'authorization entry with signAuthEntry, then one contract call ' +
       'pays the merchant. If anyone has not signed or cannot pay, the ' +
-      'whole call reverts and nobody pays. The contract never holds ' +
+      'whole call reverts and no buyer or merchant balance moves. ' +
+      'Network fee for buyers: 0, the coordinator pays it, and that ' +
+      'small coordinator fee is still charged if a submitted call ' +
+      'reverts. The contract never holds ' +
       'the money. Signing is not paying, and a signed entry cannot be ' +
       'taken back before it expires (about 30 minutes).</p>';
     if (deal.payAsset) {
@@ -1560,12 +1594,12 @@ function renderSignArea() {
       html += '<button class="ghost" id="sorobanPrepare">Prepare Soroban settle</button>' +
         '<p class="hint">Prepares the contract call for this exact group ' +
         'and checks it can settle before anyone signs. Wallet auth-entry ' +
-        'signing is wired through Varial, and a signed entry can also be ' +
+        'signing is wired through Varial, a smart wallet buyer signs ' +
+        'with their device passkey, and a signed entry can also be ' +
         'pasted below. ' + (deal.sorobanOnly
           ? 'A smart wallet buyer cannot sign a classic payment, so ' +
             'this deal settles here in Soroban mode.'
-          : 'Phone signing stays on the classic SEP-7 route above: ' +
-            'the WalletConnect module cannot sign auth entries.') + '</p>';
+          : 'Classic SEP-7 phone signing stays above for normal wallets.') + '</p>';
     } else {
       const done = deal.buyers.filter(b => sorobanSigned[b.address]).length;
       html += '<p><b>' + done + ' of ' + deal.buyerCount +
@@ -1583,6 +1617,18 @@ function renderSignArea() {
       if (mineS && !sorobanSigned[walletAddress]) {
         html += '<button id="sorobanSign">Sign my Soroban entry (' +
           esc(mineS.share) + ' ' + esc(deal.asset.code) + ')</button>';
+      }
+      const pkBuyer = deal.buyers.find(b =>
+        b.address.startsWith('C') && !sorobanSigned[b.address]);
+      if (pkBuyer) {
+        html += '<button id="sorobanPasskeySign" data-buyer="' +
+          esc(pkBuyer.address) + '">Sign with passkey (' +
+          esc(pkBuyer.share) + ' ' + esc(deal.asset.code) + ')</button>' +
+          '<p class="hint">For the smart wallet buyer ' +
+          '<span class="mono">' + esc(pkBuyer.address.slice(0, 6)) + '...' +
+          esc(pkBuyer.address.slice(-4)) + '</span>. Your phone or computer ' +
+          'asks for fingerprint, face, or PIN. That approves only your own ' +
+          'share of this deal. Signing is not paying.</p>';
       } else if (!walletAddress && !isMobile) {
         html += '<p class="hint">Connect Varial above to sign your entry, ' +
           'or paste a signed entry below.</p>';
@@ -1667,6 +1713,10 @@ function renderSignArea() {
   const sPaste = $('sorobanPaste'), sSubmit = $('sorobanSubmit');
   if (sPrep) sPrep.onclick = () => sorobanPrepare(sPrep);
   if (sSign) sSign.onclick = () => sorobanSignMine(sSign);
+  const sPk = $('sorobanPasskeySign');
+  if (sPk) sPk.onclick = () => pkSignDeal(sPk, sPk.dataset.buyer);
+  const pkClaim = $('pkClaimBtn');
+  if (pkClaim) pkClaim.onclick = () => pkClaimSpot(pkClaim);
   if (sPaste) sPaste.onclick = () => {
     const value = $('sorobanEntryIn').value.trim();
     if (!value) return;
@@ -1916,6 +1966,218 @@ async function signWithWallet() {
     $('dealErr').textContent = e.message + ' No signature sent, nothing was charged.';
   }
 }
+
+// Passkey smart wallet (smart-account-kit, OpenZeppelin smart
+// account). Loaded on demand like the Varial SDK, pinned exact. The
+// device WebAuthn ceremony creates and uses the passkey; it never
+// leaves the phone or computer. Deploy goes through this site's
+// narrow relay, which only submits smart account deploys and pays
+// the small testnet fee. Classic signing stays the default above.
+let pkKitInstance = null, pkContractId = null;
+async function pkKit() {
+  if (pkKitInstance) return pkKitInstance;
+  if (!window.PublicKeyCredential || !window.isSecureContext) {
+    throw new Error('passkeys need a secure page (https) and a browser ' +
+      'with passkey support. Try this page on your phone in Chrome or Safari.');
+  }
+  const mod = await import('https://esm.sh/smart-account-kit@0.11.1');
+  pkKitInstance = new mod.SmartAccountKit({
+    rpcUrl: 'https://soroban-testnet.stellar.org',
+    networkPassphrase: TESTNET,
+    accountWasmHash:
+      'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
+    webauthnVerifierAddress:
+      'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
+    relayerUrl: location.origin + '/api/passkey/relay',
+    storage: new mod.IndexedDBStorage(),
+    rpName: 'SnapSplit',
+  });
+  return pkKitInstance;
+}
+function pkFriendly(e) {
+  const msg = (e && e.message) || String(e);
+  if (/NotAllowedError|cancel|dismiss|abort/i.test(msg) ||
+      (e && e.name === 'NotAllowedError')) {
+    return 'The passkey prompt was closed before it finished. ' +
+      'Nothing was created, signed, or charged. Tap again when ready.';
+  }
+  return msg;
+}
+function pkShow(contractId, status) {
+  pkContractId = contractId || pkContractId;
+  if ($('pkStatus') && status) $('pkStatus').textContent = status;
+  if ($('pkAddr') && pkContractId) {
+    $('pkAddr').innerHTML = 'Smart wallet: ' + esc(pkContractId) +
+      ' <a href="https://stellar.expert/explorer/testnet/contract/' +
+      esc(pkContractId) + '" target="_blank" rel="noreferrer">explorer</a>';
+  }
+  if ($('pkTest') && pkContractId) $('pkTest').hidden = false;
+}
+async function pkCreate(btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Approve the passkey prompt...';
+  try {
+    const kit = await pkKit();
+    const created = await kit.createWallet('SnapSplit', 'SnapSplit buyer', {
+      autoSubmit: true, autoFund: true,
+      nativeTokenContract:
+        'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+    });
+    if (!created.submitResult || !created.submitResult.success) {
+      throw new Error('wallet deploy did not land: ' +
+        ((created.submitResult && created.submitResult.error &&
+          created.submitResult.error.message) || 'unknown error') +
+        ' Tap connect to retry with the same passkey, do not create a second one.');
+    }
+    const funded = created.fundResult && created.fundResult.success;
+    pkShow(created.contractId,
+      'Passkey wallet ready.' + (funded
+        ? ' Funded with testnet XLM.'
+        : ' Funding did not land yet, wait a few seconds before the group test.'));
+    if ($('pkResult')) {
+      $('pkResult').innerHTML = 'Deploy transaction: <a href="' +
+        'https://stellar.expert/explorer/testnet/tx/' +
+        esc(created.submitResult.hash) + '" target="_blank" rel="noreferrer">' +
+        esc(created.submitResult.hash.slice(0, 12)) + '...</a>';
+    }
+  } catch (e) {
+    if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+async function pkConnect(btn) {
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Approve the passkey prompt...'; }
+  try {
+    const kit = await pkKit();
+    if (kit.isConnected && kit.contractId) {
+      pkShow(kit.contractId, 'Passkey wallet connected.');
+      return kit.contractId;
+    }
+    const connected = await kit.connectWallet({ prompt: true });
+    if (!connected) {
+      throw new Error('no passkey wallet found for this site on this ' +
+        'device yet. Tap create passkey wallet first.');
+    }
+    pkShow(connected.contractId, 'Passkey wallet connected.');
+    return connected.contractId;
+  } catch (e) {
+    if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
+    throw new Error(pkFriendly(e));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+async function pkEnsure() {
+  const kit = await pkKit();
+  if (kit.isConnected && kit.contractId) {
+    pkShow(kit.contractId);
+    return kit.contractId;
+  }
+  return pkConnect(null);
+}
+async function pkTestRun(btn) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  try {
+    btn.textContent = 'Preparing the group test...';
+    const buyer = await pkEnsure();
+    const prep = await api('/api/passkey/test-deal', {
+      method: 'POST', body: JSON.stringify({ buyer }),
+    });
+    btn.textContent = 'Approve the passkey prompt to sign 1 XLM...';
+    const kit = await pkKit();
+    const signed = await kit.signAuthEntry(prep.entries[buyer], {
+      expiration: prep.expiresLedger, contextRuleIds: [0],
+    });
+    btn.textContent = 'Settling in one contract call...';
+    const result = await api('/api/soroban/submit', {
+      method: 'POST',
+      body: JSON.stringify({
+        ticket: prep.ticket,
+        signedEntries: [signed, prep.demoSignedEntry],
+      }),
+    });
+    if ($('pkResult')) {
+      $('pkResult').innerHTML = '<b>' + esc(result.status) + '</b> ' +
+        esc(result.note || '') + '<br>You paid 1 testnet XLM from your ' +
+        'passkey wallet, the demo buyer paid 1, the merchant got 2 in ' +
+        'one call. <a href="' + esc(result.explorerUrl) +
+        '" target="_blank" rel="noreferrer">Open the transaction</a>';
+    }
+    if ($('pkStatus')) $('pkStatus').textContent = 'Group test settled. Real passkey, real testnet transaction.';
+  } catch (e) {
+    if ($('pkStatus')) {
+      $('pkStatus').textContent = pkFriendly(e) +
+        ' Nobody was charged unless the settle transaction landed.';
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+async function pkSignDeal(btn, buyer) {
+  $('dealErr').textContent = '';
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Approve the passkey prompt...';
+  try {
+    const connected = await pkEnsure();
+    if (connected !== buyer) {
+      throw new Error('the passkey wallet on this device is ' +
+        connected.slice(0, 6) + '...' + connected.slice(-4) +
+        ', but this deal needs ' + buyer.slice(0, 6) + '...' +
+        buyer.slice(-4) + '. Nothing was signed.');
+    }
+    const kit = await pkKit();
+    sorobanSigned[buyer] = await kit.signAuthEntry(
+      sorobanPrep.entries[buyer], {
+        expiration: sorobanPrep.expiresLedger, contextRuleIds: [0],
+      });
+    render();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = old;
+    $('dealErr').textContent = pkFriendly(e) + ' Nothing was sent, nothing was charged.';
+  }
+}
+async function pkClaimSpot(btn) {
+  $('dealErr').textContent = '';
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Approve the passkey prompt...';
+  try {
+    let buyer;
+    try { buyer = await pkEnsure(); }
+    catch {
+      // No wallet on this device yet: create one, then claim with it.
+      const kit = await pkKit();
+      const created = await kit.createWallet('SnapSplit', 'SnapSplit buyer', {
+        autoSubmit: true, autoFund: true,
+        nativeTokenContract:
+          'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+      });
+      if (!created.submitResult || !created.submitResult.success) {
+        throw new Error('wallet deploy did not land, tap claim again to retry with the same passkey.');
+      }
+      buyer = created.contractId;
+      pkShow(buyer, 'Passkey wallet ready and funded with testnet XLM.');
+    }
+    btn.disabled = false;
+    btn.textContent = old;
+    await joinDeal(buyer, btn);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = old;
+    $('dealErr').textContent = pkFriendly(e);
+  }
+}
+if ($('pkCreate')) $('pkCreate').onclick = e => pkCreate(e.target);
+if ($('pkConnect')) $('pkConnect').onclick = e => pkConnect(e.target).catch(() => {});
+if ($('pkTest')) $('pkTest').onclick = e => pkTestRun(e.target);
 </script>
 </body>
 </html>
