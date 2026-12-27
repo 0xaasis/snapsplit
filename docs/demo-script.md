@@ -27,10 +27,12 @@ nothing. Money moves only when the whole group settles."
 
 ## Scene 4, it settles
 
-"Third signature lands. One transaction, three payments, merchant up
-thirty XLM, to ten thousand thirty. The hash is on the explorer."
+"Fourth signature lands. One transaction, four payments of ten XLM,
+merchant up forty. The hash is on the explorer."
 
-Caption carries the success tx `058702b8...3243`.
+Video explorer frame carries success tx
+`3b2acce981910d015fd01f8ce55c9544ddc1b04a5af55036bd3a32848bf17a02`
+(27 Dec 2026, 4 buyers x 10 XLM).
 
 ## Scene 5, it refuses
 
@@ -62,8 +64,9 @@ Show: Varial "Confirm Authorizations" popup (settle + transfer).
 That passkey was simulated
 on a computer."
 
-Proof card: smart wallet `CAB634LC...JGPXVM`, 10 + 25 + 15 = 50 XLM
-in one settle call, tx `e0c89ac9...c5bee`. The passkey in the video
+Video explorer frame: test passkey settle tx
+`b7b02bfb17c7e896a484d86f0600749ed8a2d221d404dc6b743c8c4699ded70`,
+1 + 1 = 2 XLM in one settle call. The passkey in the video
 was simulated on a computer, not a real device passkey, and the
 video says so. After the video was made, the group test was run
 from a real phone on 27 Dec 2026 and settled, passkey wallet
@@ -75,8 +78,7 @@ See `docs/passkey-wallet.md`.
 
 "Classic flow needs no contract of ours. No escrow, no pool.
 Fifty-two gate tests, fresh proof every run. Testnet only."
-(script wording for the next render; the current video says
-the older wording in this scene)
+(caption in the current video says gate tests)
 
 The classic flow needs no SnapSplit contract; Soroban is an optional
 second mode with the same all-or-nothing rule. 52/52 gate tests against

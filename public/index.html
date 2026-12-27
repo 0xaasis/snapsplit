@@ -610,6 +610,15 @@
       </div>
     </section>
 
+    <section class="strip" aria-labelledby="judgeH">
+      <h2 id="judgeH">Judges start here, 60 seconds</h2>
+      <p class="strip-lead">Watch the <a href="/snapsplit-demo-90s.mp4">two minute demo</a>,
+      open a <a href="https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243">settled deal</a>
+      and a <a href="https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d">refused deal</a>
+      (no buyer balance moved, coordinator paid the small fee), then run the
+      passkey group test above with one tap. Testnet only, throwaway wallets.</p>
+    </section>
+
     <section class="strip" aria-labelledby="proofH">
       <h2 id="proofH">Proof, then the pitch</h2>
       <p class="strip-lead">Real testnet deals, run through this same page and API.
@@ -1078,7 +1087,7 @@ if (!token) {
           break;
         }
       }
-      $('createErr').textContent = shown + ' Nothing was created, fix it and try again.';
+      $('createErr').textContent = shown + ' Check the deal list before retrying, in case it was created.';
     }
     $('createBtn').disabled = false;
     $('createBtn').textContent = $('createDone').innerHTML
@@ -1537,7 +1546,7 @@ function renderSignArea() {
         'this same link on a computer with the Varial extension instead. ' +
         'Nothing is charged until the whole group settles.</p>';
     }
-    html += '<button class="ghost" id="sendLinkBtn">Send this deal link to myself</button>';
+    html += '<button class="ghost" id="sendLinkBtn">Share or copy this deal link</button>';
   } else if (!walletAddress) {
     html += '<button id="connectBtn">Connect Varial wallet</button>' +
       '<p class="hint">Varial is a browser extension. It will ask to share your public address. ' +
@@ -2051,7 +2060,7 @@ async function signWithWallet() {
     busy = false;
     btn.disabled = false;
     btn.textContent = 'Sign my share';
-    $('dealErr').textContent = e.message + ' No signature sent, nothing was charged.';
+    $('dealErr').textContent = e.message + ' Check the deal status before retrying, in case it settled.';
   }
 }
 
