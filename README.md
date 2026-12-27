@@ -23,7 +23,7 @@ Two minute demo video, real screen recording of the current UI,
 success and refused scenes, explorer proof on screen, spoken
 voiceover with word by word captions burned in:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-The video is hosted with the demo, and the same file is in this repo
+The video is hosted with the demo (binary files are not in the public repo)
 at `docs/snapsplit-demo-90s.mp4` (the 90s in the filename is old, the
 video runs about two minutes, 126.2 seconds). Its
 script is in `docs/demo-script.md`, the caption file is
@@ -436,8 +436,8 @@ approval settling with a PAYMENT-RESPONSE receipt.
   and communities already taking USDC, not for every shopper on
   day one.
 - In the classic flow the merchant and buyers are plain G accounts
-  only. In Soroban mode the merchant and buyers may be G or C
-  addresses. Muxed M addresses are refused in both.
+  only. In Soroban mode buyers may be G or C; deal creation keeps the
+  merchant G (Soroban prepare accepts a C merchant, not proven end to end). Muxed M addresses are refused in both.
   Muxed (M) addresses, which some exchanges and payment services hand
   out, and contract (C) smart wallet addresses are refused with a
   plain message in classic instead of being half-supported. A C address cannot

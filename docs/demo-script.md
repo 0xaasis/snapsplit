@@ -1,7 +1,7 @@
 # Demo video script
 
 The shipped video (hosted at snapsplit.pages.dev/snapsplit-demo-90s.mp4,
-about two minutes, 126.2s, 1920x1080, same file in this repo at
+about two minutes, 126.2s, 1920x1080, hosted with the demo at
 docs/snapsplit-demo-90s.mp4, the 90s in the filename is old) is a real screen recording of the
 live app and the Stellar explorer, with a spoken voiceover and
 word by word captions burned in, synced to the voice. The caption

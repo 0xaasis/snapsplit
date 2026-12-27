@@ -46,7 +46,7 @@ the smart wallet key.
 
 ## What the app does now
 
-- Buyer and merchant addresses in Soroban mode may be G or C.
+- Buyers in Soroban mode may be G or C. Deal creation keeps the merchant G; Soroban prepare accepts a C merchant, not proven end to end.
   Muxed (M) addresses are refused with a plain message: an auth
   entry is signed by a G or C address, never by a muxed id.
 - Named-buyer and open-spot deals accept a C buyer and flag the

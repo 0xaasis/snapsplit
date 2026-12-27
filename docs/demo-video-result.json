@@ -1,6 +1,6 @@
 {
   "run_at": "2026-12-26T20:57:00+05:45",
-  "video": "docs/snapsplit-demo-90s.mp4",
+  "video": "https://snapsplit.pages.dev/snapsplit-demo-90s.mp4",
   "video_seconds": 126.2,
   "video_ui": "real screen recording of live app + Stellar explorer, spoken voiceover, word by word captions burned in, not silent",
   "tests_pass": 52,
@@ -53,7 +53,7 @@
   "sponsored_tx": "1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc",
   "sep7_callback_tx": "5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635",
   "sep7_note": "callback proven with signed XDR on hosted demo, real mobile wallet scan unverified",
-  "video_bytes": 17497465,
+  "video_bytes": 20077783,
   "audio_mean_volume_db": -17.9,
   "audio_max_volume_db": -0.8,
   "audio_check": "ffmpeg volumedetect on docs/snapsplit-demo-90s.mp4",
@@ -78,6 +78,6 @@
   "video_resolution": "1920x1080 (1080p, 16:9)",
   "captions": "word by word captions burned in, synced to the voiceover; caption file docs/snapsplit-demo-captions.ass",
   "video_hosted": "https://snapsplit.pages.dev/snapsplit-demo-90s.mp4",
-  "video_note": "126.2 seconds, about two minutes; the 90s in the filename is old and the link is unchanged. Same file in the repo at docs/snapsplit-demo-90s.mp4 and hosted with the demo.",
+  "video_note": "126.2 seconds, about two minutes; the 90s in the filename is old and the link is unchanged. Hosted with the demo; binary files are not in the public repo.",
   "provenance": "Hashes in this file come from separate runs on the dates in README (NPT): demo scenes 25 Dec, fee-bump and SEP-7 26 Dec, smart wallet and real phone passkey 27 Dec. Not one single run."
 }

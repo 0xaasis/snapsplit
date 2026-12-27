@@ -62,7 +62,7 @@ Dialogue: 0,0:01:37.85,0:01:39.02,Caption,,0,0,0,,{\kf28}on {\kf22}Stellar {\kf6
 Dialogue: 0,0:01:39.59,0:01:41.60,Caption,,0,0,0,,{\kf20}An {\kf22}AI {\kf46}agent {\kf22}can {\kf22}run {\kf30}checkout {\kf34}over
 Dialogue: 0,0:01:41.63,0:01:45.08,Caption,,0,0,0,,{\kf194}HTTP 402, {\kf8}and {\kf10}the {\kf30}relayer {\kf36}covers {\kf30}network {\kf36}fees,
 Dialogue: 0,0:01:45.11,0:01:47.06,Caption,,0,0,0,,{\kf32}so {\kf26}buyers {\kf38}pay {\kf24}just {\kf18}their {\kf52}share.
-Dialogue: 0,0:01:47.35,0:01:49.64,Caption,,0,0,0,,{\kf8}All {\kf28}52 {\kf50}attack {\kf42}tests {\kf26}pass {\kf30}with {\kf42}npm
+Dialogue: 0,0:01:47.35,0:01:49.64,Caption,,0,0,0,,{\kf8}All {\kf28}52 {\kf50}gate {\kf42}tests {\kf26}pass {\kf30}with {\kf42}npm
 Dialogue: 0,0:01:49.67,0:01:51.70,Caption,,0,0,0,,{\kf20}test {\kf40}with {\kf28}every {\kf54}testnet {\kf26}hash {\kf28}in {\kf8}the
 Dialogue: 0,0:01:51.73,0:01:52.90,Caption,,0,0,0,,{\kf52}README proof {\kf60}table.
 Dialogue: 0,0:01:53.45,0:01:56.84,Caption,,0,0,0,,{\kf18}Try {\kf16}the {\kf20}live {\kf48}testnet {\kf28}demo {\kf28}at {\kf176}snapsplit.pages.dev,
