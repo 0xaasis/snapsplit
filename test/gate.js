@@ -975,7 +975,9 @@ async function main() {
       pkTest.status === 200 && Boolean(pkTest.data.entries[smartWallet]) &&
       Boolean(pkTest.data.demoSignedEntry) && pkMissing.status === 409 &&
       pkBadBuyer.status === 400 &&
-      pageHtml.includes('smart-account-kit@0.11.1') &&
+      pageHtml.includes("import('/passkey-kit.js')") &&
+      !pageHtml.includes('esm.sh/smart-account-kit') &&
+      fs.existsSync(path.join(__dirname, '..', 'public', 'passkey-kit.js')) &&
       pageHtml.includes('id="pkCreate"') && pageHtml.includes('id="pkTest"') &&
       pageHtml.includes('sorobanPasskeySign') &&
       pageHtml.includes('contextRuleIds: [0, 0]') &&

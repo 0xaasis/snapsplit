@@ -470,7 +470,8 @@ export default {
         return send(200, indexHtml, 'text/html; charset=utf-8');
       }
       if (request.method === 'GET' && env.ASSETS &&
-          ['/snapsplit-demo-90s.mp4', '/og.png', '/qr.js'].includes(url.pathname)) {
+          ['/snapsplit-demo-90s.mp4', '/og.png', '/qr.js',
+            '/passkey-kit.js'].includes(url.pathname)) {
         return env.ASSETS.fetch(request);
       }
       if (request.method === 'GET' && url.pathname === '/health') {

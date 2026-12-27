@@ -125,6 +125,11 @@ function createServer(options = {}) {
         return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'qr.js'), 'utf8'),
           'text/javascript; charset=utf-8');
       }
+      if (req.method === 'GET' && url.pathname === '/passkey-kit.js') {
+        return send(res, 200,
+          fs.readFileSync(path.join(__dirname, 'public', 'passkey-kit.js'), 'utf8'),
+          'text/javascript; charset=utf-8');
+      }
       if (req.method === 'GET' && url.pathname === '/snapsplit-demo-90s.mp4') {
         const video = path.join(__dirname, 'docs', 'snapsplit-demo-90s.mp4');
         if (fs.existsSync(video)) return send(res, 200, fs.readFileSync(video), 'video/mp4');
