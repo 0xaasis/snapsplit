@@ -19,7 +19,7 @@ Hosted demo, Stellar testnet only:
 90 second demo video, captions on screen, current UI, success and
 refused scenes:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-The video file is hosted with the live demo, not in this repo. Its
+The same file is in this repo at `docs/snapsplit-demo-90s.mp4`. Its
 script is in `docs/demo-script.md` and the record of the proof run
 behind it is in `docs/demo-video-result.json`.
 
@@ -131,6 +131,7 @@ are also 26 Dec, listed with the hashes.
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
 | Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 | Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
+| Passkey wallet wiring | 27 Dec 2026 | Kit create, relay deploy, fund, sign entry, settle 1+1 XLM. Software authenticator, real phone tap still open | [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0) |
 | Relayer fee, classic | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.00003 | [bad27568...](https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3) |
 | Relayer fee, Soroban | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.0077062 | [f716379d...](https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae) |
 | x402-style agent deal, hosted | 27 Dec 2026 | Agent create 402, buyers approve by PAYMENT-SIGNATURE header, merchant 10000 to 10005, PAYMENT-RESPONSE receipt | [0e029fb1...](https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30) |
@@ -305,7 +306,7 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, fee escalation without re-signing, and 51 attack tests against the
+persistent deals across restarts, fee escalation without re-signing, and 52 attack tests against the
 real API.
 
 On Stellar itself, the existing split projects mostly take the
@@ -360,9 +361,9 @@ npm run check   # syntax check every shipped script, no network
 npm test        # gate tests against live testnet
 ```
 
-51 gate attack tests against the real API on testnet, fresh accounts
+52 gate attack tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 27 Dec 2026:
-51 pass, 0 fail. Covered: tampered amount/destination/extra op,
+52 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
@@ -596,6 +597,11 @@ stellar CLI 30.1.0. Wasm sha256:
   re-simulates in enforce mode so the smart wallet authorization
   and its signer storage are covered. Detail and rerun script:
   `docs/smart-account-buyer.md`, `node scripts/smart-buyer-demo.js`.
+  The real device flow is on the live page now: create a passkey
+  wallet in one tap, run the group test in a second tap, or claim a
+  spot and sign in a real deal. Wiring is proven with a software
+  authenticator, one real phone tap is still open. See
+  `docs/passkey-wallet.md`.
 
 Demo video script: [docs/demo-script.md](docs/demo-script.md).
 
