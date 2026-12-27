@@ -12,13 +12,15 @@ Concept: Stellar merchant group checkout. Merchant deal banata hai, har buyer ap
 - Phone signing SEP-7 QR/callback live, proof 5d131ecf..., real phone scan untested likha hai
 - USDC settle + path payment proof, open-slot join link proof
 - Signature life 30 minute, confirmation card sign se pehle
-- Tests 49 pass, proof table README me clickable
+- Tests 52 pass, proof table README me clickable
 - DoraHacks submission andar hai, under review: https://dorahacks.io/build/56619
-- Telegram group join ho gaya
+- Telegram group join ho gaya 26 Dec, submission ka organiser answer edit nahi hota, waisa hi rahega
 
 ## Baki
 - Submission description update naye proof ke saath, DoraHacks code Aasis dega
-- CI badge nahi, workflow push permission 403, npm run check hai
+- CI badge nahi, workflow push permission 403, YAML Aasis web UI se dalega (snapsplit-ci/check.yml), npm run check hai
+- x402 agent deal hosted proof 0e029fb1, relayer fee dono mode proof bad27568 + f716379d
+- Passkey wiring proof 8db37240 software authenticator se, real phone tap Aasis ka baki, dawa nahi
 - WalletConnect phone signing nahi, projectId chahiye, SEP-7 wala rasta hai
 - Merchant pilot nahi hua, draft ready, bheja nahi
 

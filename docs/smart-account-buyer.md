@@ -24,8 +24,9 @@ One deal, 2 normal buyers and 1 smart wallet buyer, merchant paid
 Honest limit: that signature was a **simulated passkey**. A
 passkey-format key was made on a computer and signed in the same
 format a device passkey would. It was not a real phone or browser
-passkey, and this repo does not claim one. A real device passkey
-test is still open.
+passkey, and this repo does not claim one. The real device flow is
+now built on the live page, see `docs/passkey-wallet.md`. One real
+phone tap is still open.
 
 Rerun the check, plus a fresh prepare with that smart wallet as a
 buyer through the real API:

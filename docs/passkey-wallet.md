@@ -1,0 +1,62 @@
+# Passkey wallet
+
+A buyer can pay from a smart wallet their phone passkey controls.
+No seed phrase, no wallet app. Classic signing stays the default
+for normal G accounts, this sits next to it in Soroban mode.
+
+## Try it on a phone
+
+Open the live page, scroll to "Passkey wallet, no seed phrase".
+
+1. Tap **Create passkey wallet**, approve fingerprint, face, or PIN.
+   The wallet deploys on testnet and gets funded with testnet XLM.
+2. Tap **Run the group test**, approve once more. You pay 1 XLM
+   from the passkey wallet, a labelled demo buyer pays 1 XLM, a
+   throwaway testnet merchant gets 2 XLM in one contract call.
+
+In a real deal: open the group link on the phone, claim a spot with
+the passkey wallet, and sign your share in the Soroban panel when
+the group is full. Signing is not paying. Nobody pays unless the
+whole call settles.
+
+## How it works
+
+- The page loads smart-account-kit 0.11.1 from esm.sh, pinned, only
+  when a passkey button is tapped. It deploys an OpenZeppelin smart
+  account (stellar-accounts v0.8.0 WASM
+  `c514d35e...b9e1`) whose only signer is the device passkey,
+  checked by the shared WebAuthn verifier
+  `CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F`.
+- The kit deploys from a shared sign-only deployer, so the deploy
+  needs a relayer. Ours is `POST /api/passkey/relay` in
+  `lib/passkeyRelay.js`, instead of an OpenZeppelin Channels API
+  key. It only submits a smart account deploy for the pinned WASM,
+  signed by the shared deployer, and refuses everything else before
+  a fee is spent. A throwaway friendbot coordinator pays the fee.
+- Signing a deal entry passes `contextRuleIds: [0, 0]`: one default
+  rule id per auth context, the settle call and the token transfer
+  under it. `[0]` alone fails on chain with contract error 3014.
+- A C buyer entry keeps its V2 credentials from simulation. The V1
+  downgrade G wallets get would break the passkey signature.
+
+## Proof, and what is still open
+
+Wiring proof, 27 Dec 2026: the exact browser code path ran against
+a local server with a **software authenticator**, a P-256 key in a
+script answering the kit's WebAuthn calls the way a phone would.
+That is not a real device passkey and is not claimed as one.
+
+- Wallet:
+  `CDWGGQKKEDLGRVHPAX3NFQO3W4KSNZIAGB7MGLKASD4DQ2RPKYXDTRG3`
+- Deploy:
+  [97f99be9...](https://stellar.expert/explorer/testnet/tx/97f99be955bea740c662b101b7e98cae31799013561b6635bad8c81ad219b45d)
+- Friendbot fund:
+  [787feae2...](https://stellar.expert/explorer/testnet/tx/787feae296bd76b041b44a8abecfa8e007c48caf1eb4874ed1975b8a33ab652a)
+- Group test settle, passkey wallet 1 XLM + demo buyer 1 XLM,
+  merchant got 2 XLM in one call. Submit without the passkey entry
+  was refused first:
+  [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0)
+
+Still open: one real tap on a real phone. The flow above is built
+for exactly that, two taps on the live page. Until that tap lands,
+this repo claims the wiring, not a device passkey.
