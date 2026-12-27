@@ -414,13 +414,10 @@ npm run check   # syntax check the shipped JS scripts, no network
 npm test        # gate tests against live testnet
 ```
 
-There is no CI badge and no workflow in the public repo yet: the
-push integration used for this repo cannot write
-`.github/workflows/` files (GitHub returns 403 for that path), so
-`npm run check` is the exact command a workflow would run, kept
-green locally before every push. The gate tests need live testnet
-and belong in a terminal, not in CI where a network hiccup could
-turn a badge red during judging.
+CI runs `npm run check`, the gate tests, and the contract tests on
+every push. The gate tests talk to live testnet, so a network hiccup
+there can still turn a run red; `npm run check` alone is the offline
+syntax pass.
 
 53 gate tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 27 Dec 2026:
