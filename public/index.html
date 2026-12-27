@@ -110,7 +110,7 @@
   }
   ::placeholder { color: #6B6552; }
   select {
-    appearance: none; -webkit-appearance: none; font-size: 15.5px; padding-right: 38px;
+    appearance: none; -webkit-appearance: none; font-size: 16px; padding-right: 38px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235F5B4C' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 14px center;
   }
@@ -137,7 +137,7 @@
     font-size: 15.5px; padding: 13px 18px;
   }
   button.ghost:hover { border-color: var(--ink); background: #fff; }
-  button.small { width: auto; display: inline-block; padding: 8px 14px; font-size: 14px; margin-top: 10px; }
+  button.small { width: auto; display: inline-block; padding: 11px 16px; font-size: 14px; margin-top: 10px; min-height: 44px; }
 
   .note {
     background: #FFFDF8; border-left: 3px solid var(--amber); border-radius: 0;
@@ -431,7 +431,7 @@
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .chips button {
-    width: auto; margin-top: 0; padding: 8px 14px; font-size: 14px;
+    width: auto; margin-top: 0; padding: 11px 16px; font-size: 14px; min-height: 44px;
     background: transparent; color: var(--ink); border: 1.5px solid #CFC5A9;
     border-bottom: 1.5px solid #CFC5A9; border-radius: 99px;
   }
@@ -714,9 +714,9 @@
   <!-- Screen 2 + 3: deal page, result shows on the same page -->
   <section id="deal" class="card" hidden>
     <div id="dealBody">Opening the parchi...</div>
+    <p id="dealErr" class="err" role="alert"></p>
     <div id="signArea"></div>
     <div id="dealDetails"></div>
-    <p id="dealErr" class="err" role="alert"></p>
   </section>
 
   <footer>All or nothing, in one Stellar transaction. Testnet demo, no real money.</footer>
@@ -724,6 +724,15 @@
 
 <script>
 const $ = id => document.getElementById(id);
+// Deal errors live near the top of the card and scroll into view, so a
+// failed tap on mobile never looks like nothing happened.
+let lastDealErr = '';
+new MutationObserver(() => {
+  const el = $('dealErr');
+  const text = el ? el.textContent : '';
+  if (text && text !== lastDealErr) el.scrollIntoView({ block: 'center' });
+  lastDealErr = text;
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
 let token = new URLSearchParams(location.search).get('t');
 const USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
 const TESTNET = 'Test SDF Network ; September 2015';
@@ -830,9 +839,13 @@ function sep7Uri() {
 }
 function drawSep7Qr(uri) {
   const box = $('sep7Qr');
-  if (!box || !window.SnapQR) return;
-  const qr = window.SnapQR(uri);
-  if (!qr) { box.innerHTML = ''; return; }
+  if (!box) return;
+  const qr = window.SnapQR ? window.SnapQR(uri) : null;
+  if (!qr) {
+    box.innerHTML = '<p class="hint">The QR code did not draw. ' +
+      'Copy the SEP-7 signing link below instead.</p>';
+    return;
+  }
   let rects = '';
   for (let y = 0; y < qr.size; y++) {
     for (let x = 0; x < qr.size; x++) {
@@ -1037,12 +1050,15 @@ if (!token) {
         '<button class="ghost small" id="copyAdmin">Copy admin token</button></div>';
       $('copyLink').onclick = e => copyText(link, e.target);
       $('copyAdmin').onclick = e => copyText(created.adminToken, e.target);
+      $('createDone').scrollIntoView({ block: 'center' });
     } catch (e) {
       const msg = String(e.message || 'something went wrong');
+      const named = $('mode').value === 'named';
       const fieldFor = [
+        [/merchant cannot also be a buyer|duplicate buyer/i, 'buyers', 'Check the buyer lines. The merchant cannot also be a buyer, and no buyer can appear twice.'],
         [/merchant/i, 'merchant', 'Check the merchant address. It should start with G and be the full address, copied in one go.'],
         [/open spots|slots/i, 'slots', 'Open spots must be between 2 and 19.'],
-        [/share/i, 'shareEach', 'Check the share each buyer pays. A plain number like 10 or 10.5 works.'],
+        [/share/i, named ? 'buyers' : 'shareEach', 'Check the share each buyer pays. A plain number like 10 or 10.5 works.'],
         [/buyer/i, 'buyers', 'Check the buyer lines. One per line: full G address, comma, share.'],
         [/signing window/i, 'expiry', 'The signing window must be between 1 minute and 24 hours.'],
         [/join window/i, 'joinWindow', 'The join window must be between 1 minute and 24 hours.'],
@@ -1063,7 +1079,9 @@ if (!token) {
       $('createErr').textContent = shown + ' Nothing was created, fix it and try again.';
     }
     $('createBtn').disabled = false;
-    $('createBtn').textContent = 'Create deal and get the group link';
+    $('createBtn').textContent = $('createDone').innerHTML
+      ? 'Create another deal (the link and token above will be replaced)'
+      : 'Create deal and get the group link';
   };
 } else {
   $('deal').hidden = false;
@@ -1077,9 +1095,11 @@ function drawPreview() {
   const assetCode = $('asset').value === 'XLM' ? 'XLM' : 'USDC';
   let count, total, shares, eachText = '';
   if ($('mode').value === 'open') {
-    count = Math.min(Math.max(Number($('slots').value) || 0, 0), 19);
+    const rawSlots = Number($('slots').value);
+    count = Math.min(Math.max(rawSlots || 0, 0), 19);
     const share = parseFloat($('shareEach').value);
-    total = count && isFinite(share) ? trimNum(count * share) : null;
+    const shareOk = /^\d+(\.\d{1,7})?$/.test($('shareEach').value.trim()) && share > 0;
+    total = count >= 2 && rawSlots <= 19 && shareOk ? trimNum(count * share) : null;
     shares = Array.from({ length: Math.max(count, 2) },
       () => (isFinite(share) && share > 0 ? share : 1));
     if (count && isFinite(share) && share > 0) eachText = trimNum(share) + ' each';
@@ -1101,7 +1121,10 @@ function drawPreview() {
       ? 'Total: ' + total + ' ' + assetCode + ', ' + count +
         (count === 1 ? ' buyer' : ' buyers') +
         (eachText ? ' at ' + eachText.replace(' each', '') + ' ' + assetCode + ' each' : '') + '.'
-      : 'Add spots and a share, the total shows here and on the ring.';
+      : ($('mode').value === 'open' && $('slots').value &&
+          (Number($('slots').value) < 2 || Number($('slots').value) > 19)
+          ? 'Open spots must be between 2 and 19.'
+          : 'Add spots and a share, the total shows here and on the ring.');
   }
   const segments = shares.map((share, i) =>
     ({ state: 'waiting', share }));
@@ -1125,6 +1148,8 @@ async function loadDeal() {
       pollTimer = null;
     }
   } catch (e) {
+    $('signArea').innerHTML = '';
+    $('dealDetails').innerHTML = '';
     $('dealBody').innerHTML = '<p class="err" role="alert">This parchi did not open: ' +
       esc(e.message) + '.</p><p>Group links are long and break if a chat app ' +
       'cuts them. Copy the whole link in one go, or ask the merchant to send ' +
@@ -1429,6 +1454,8 @@ function renderSignArea() {
   const prevAdmin = $('adminIn') ? $('adminIn').value : '';
   const prevJoin = $('joinAddr') ? $('joinAddr').value : '';
   const prevRelease = $('releaseAddr') ? $('releaseAddr').value : '';
+  const prevSorobanEntry = $('sorobanEntryIn') ? $('sorobanEntryIn').value : '';
+  const sorobanWasOpen = $('sorobanDetails') ? $('sorobanDetails').open : false;
   const pasteWasOpen = $('pasteDetails') ? $('pasteDetails').open : false;
   const sep7WasOpen = $('sep7Details') ? $('sep7Details').open : false;
   const adminWasOpen = $('adminDetails') ? $('adminDetails').open : false;
@@ -1489,7 +1516,12 @@ function renderSignArea() {
     'Once everyone signs, this can settle any time before expiry, and a signature cannot be taken back.</div>';
 
   const sep7 = sep7Uri();
-  if (isMobile && !walletAddress) {
+  const selBuyer = selectedAddress &&
+    deal.buyers.find(b => b.address === selectedAddress);
+  if (isMobile && !walletAddress && selBuyer && selBuyer.signed) {
+    html += '<p><b>Your spot is signed.</b> Nothing is charged yet. ' +
+      'Waiting for the rest of the group.</p>';
+  } else if (isMobile && !walletAddress) {
     html += '<div class="note"><b>Sign from this phone, or send yourself the link.</b><br>' +
       deal.signedCount + ' of ' + deal.buyerCount + ' signed. Signing closes ' + esc(expiryText()) + '.<br>' +
       'A Stellar wallet app that supports SEP-7 can sign this exact deal and ' +
@@ -1497,9 +1529,11 @@ function renderSignArea() {
       'wallet against this page before you approve.</div>';
     if (sep7) {
       html += '<a class="btn-link" href="' + esc(sep7) + '">Sign in a mobile wallet (SEP-7)</a>' +
+        '<button class="ghost" id="copySep7">Copy SEP-7 signing link</button>' +
         '<p class="hint">If no wallet app opens, your wallet may not support ' +
-        'SEP-7 links yet. Open this same link on a computer with the Varial ' +
-        'extension instead. Nothing is charged until the whole group settles.</p>';
+        'SEP-7 links yet. Copy the signing link into your wallet app, or open ' +
+        'this same link on a computer with the Varial extension instead. ' +
+        'Nothing is charged until the whole group settles.</p>';
     }
     html += '<button class="ghost" id="sendLinkBtn">Send this deal link to myself</button>';
   } else if (!walletAddress) {
@@ -1610,7 +1644,10 @@ function renderSignArea() {
       'small coordinator fee is still charged if a submitted call ' +
       'reverts. The contract never holds ' +
       'the money. Signing is not paying, and a signed entry cannot be ' +
-      'taken back before it expires (about 30 minutes).</p>';
+      'taken back before it expires (about 30 minutes). Entries are ' +
+      'collected on this page: a buyer who signs on another device ' +
+      'copies their signed entry and sends it to whoever settles, ' +
+      'who pastes it below.</p>';
     if (deal.payAsset) {
       html += '<p class="hint">Not for this deal: buyers here pay XLM ' +
         'while the merchant receives USDC, and Soroban mode settles in ' +
@@ -1637,6 +1674,11 @@ function renderSignArea() {
           esc(b.address.slice(0, 6)) + '...' + esc(b.address.slice(-4)) +
           '</span><span class="v">' + esc(b.share) + ' ' + esc(deal.asset.code) +
           (sorobanSigned[b.address] ? ' - signed' : ' - not signed yet') + '</span></div>';
+        if (sorobanSigned[b.address]) {
+          html += '<button class="ghost small" data-copy-entry="' +
+            esc(b.address) + '">Copy signed entry for ' +
+            esc(b.address.slice(0, 6)) + '...</button>';
+        }
       }
       const mineS = walletAddress && deal.buyers.find(b => b.address === walletAddress);
       if (mineS && !sorobanSigned[walletAddress]) {
@@ -1663,6 +1705,10 @@ function renderSignArea() {
         '<button class="ghost" id="sorobanPaste">Add signed entry</button>';
       if (done === deal.buyerCount && !sorobanResult) {
         html += '<button id="sorobanSubmit">Settle in one contract call</button>';
+      }
+      if (!sorobanResult) {
+        html += '<button class="ghost" id="sorobanPrepare">Prepare again ' +
+          '(entries expire in about 30 minutes, this clears signed entries)</button>';
       }
       if (sorobanResult) {
         html += '<p><b>' + esc(sorobanResult.status) + '</b> ' +
@@ -1696,8 +1742,10 @@ function renderSignArea() {
   if ($('pasteDetails')) $('pasteDetails').open = pasteWasOpen;
   if ($('sep7Details')) $('sep7Details').open = sep7WasOpen;
   if ($('adminDetails')) $('adminDetails').open = adminWasOpen;
+  if ($('sorobanEntryIn')) $('sorobanEntryIn').value = prevSorobanEntry;
+  if ($('sorobanDetails') && sorobanWasOpen) $('sorobanDetails').open = true;
   if (hadFocus && $(hadFocus) &&
-      ['xdrIn', 'adminIn', 'joinAddr', 'releaseAddr'].includes(hadFocus)) {
+      ['xdrIn', 'adminIn', 'joinAddr', 'releaseAddr', 'sorobanEntryIn'].includes(hadFocus)) {
     $(hadFocus).focus();
   }
   const connect = $('connectBtn'), sign = $('signBtn'), paste = $('pasteBtn');
@@ -1711,7 +1759,7 @@ function renderSignArea() {
     const link = location.href;
     if (navigator.share) {
       try { await navigator.share({ title: 'SnapSplit deal', url: link }); return; }
-      catch { /* user closed the sheet, fall through to copy */ }
+      catch (err) { if (err && err.name === 'AbortError') return; }
     }
     copyText(link, e.target);
   };
@@ -1742,9 +1790,16 @@ function renderSignArea() {
   if (sPk) sPk.onclick = () => pkSignDeal(sPk, sPk.dataset.buyer);
   const pkClaim = $('pkClaimBtn');
   if (pkClaim) pkClaim.onclick = () => pkClaimSpot(pkClaim);
+  document.querySelectorAll('[data-copy-entry]').forEach(btn => {
+    btn.onclick = e => copyText(
+      JSON.stringify(sorobanSigned[btn.dataset.copyEntry]), e.target);
+  });
   if (sPaste) sPaste.onclick = () => {
     const value = $('sorobanEntryIn').value.trim();
-    if (!value) return;
+    if (!value) {
+      $('dealErr').textContent = 'Paste a signed entry first, the box is empty.';
+      return;
+    }
     if (/^S[A-Z2-7]{55}$/.test(value)) {
       $('dealErr').textContent = 'That looks like a secret key. Never paste it anywhere.';
       return;
@@ -1757,7 +1812,13 @@ function renderSignArea() {
       $('dealErr').textContent = 'Tap your buyer row first, then paste your signed entry.';
       return;
     }
-    sorobanSigned[who] = value;
+    try {
+      const parsed = value.startsWith('{') ? JSON.parse(value) : value;
+      sorobanSigned[who] = parsed;
+    } catch {
+      $('dealErr').textContent = 'That entry did not parse. Copy the whole signed entry and paste it again.';
+      return;
+    }
     render();
   };
   if (sSubmit) sSubmit.onclick = () => sorobanSubmitAll(sSubmit);
