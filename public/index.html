@@ -593,6 +593,9 @@
         <button class="ghost" id="pkConnect">Connect existing passkey</button>
         <button id="pkTest" hidden>Run the group test (pay 1 testnet XLM)</button>
         <p id="pkResult" aria-live="polite"></p>
+        <p class="hint">Honest status: the wiring is proven end to end
+        with a software authenticator on testnet. A real phone tap is
+        still the open test, yours could be the first.</p>
         <p class="hint">Already have a deal link? Open it on this phone,
         claim a spot with the passkey wallet, and sign your share in the
         Soroban panel when the group is full. Classic wallet signing above
@@ -638,9 +641,26 @@
           alone, and every collected signature stays valid.</p>
           <a class="hash" href="https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc" target="_blank" rel="noreferrer">1ca3c37e... on the explorer</a>
         </div>
+        <div class="proof-card">
+          <div class="tag">Agent deal</div>
+          <h3>An AI agent ran the checkout over HTTP</h3>
+          <p>Create answered 402 with each buyer's exact share. Both
+          buyer agents approved by header, merchant went 10000 to
+          10005, receipt in the response header.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30" target="_blank" rel="noreferrer">0e029fb1... on the explorer</a>
+        </div>
+        <div class="proof-card">
+          <div class="tag">Who pays the fee</div>
+          <h3>Buyers drop by their share only, fee part zero</h3>
+          <p>Shares 3 + 4 XLM in both modes. Buyers fell exactly 3 and
+          4, the coordinator paid the whole network fee, classic and
+          Soroban alike.</p>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3" target="_blank" rel="noreferrer">bad27568... classic</a>
+          <a class="hash" href="https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae" target="_blank" rel="noreferrer">f716379d... Soroban</a>
+        </div>
       </div>
       <div class="stat-row">
-        <span><b id="testCount">48</b> gate attack tests, <span class="mono">npm test</span></span>
+        <span><b id="testCount">52</b> gate attack tests, <span class="mono">npm test</span></span>
         <span><b>19</b> buyers max per deal</span>
         <span><b>0</b> escrow, pool or custody</span>
         <span><b>1</b> transaction for the whole group</span>
@@ -1967,12 +1987,12 @@ async function signWithWallet() {
   }
 }
 
-// Passkey smart wallet (smart-account-kit, OpenZeppelin smart
-// account). Loaded on demand like the Varial SDK, pinned exact. The
-// device WebAuthn ceremony creates and uses the passkey; it never
-// leaves the phone or computer. Deploy goes through this site's
-// narrow relay, which only submits smart account deploys and pays
-// the small testnet fee. Classic signing stays the default above.
+// Passkey smart wallet. smart-account-kit, pinned, loaded on tap
+// like the Varial SDK. The passkey never leaves the device. Deploy
+// goes through this site's relay, which only submits smart account
+// deploys. Classic signing stays the default above.
+// contextRuleIds is [0, 0] below: one default rule id per auth
+// context, the settle call and the token transfer under it.
 let pkKitInstance = null, pkContractId = null;
 async function pkKit() {
   if (pkKitInstance) return pkKitInstance;
@@ -2091,7 +2111,7 @@ async function pkTestRun(btn) {
     btn.textContent = 'Approve the passkey prompt to sign 1 XLM...';
     const kit = await pkKit();
     const signed = await kit.signAuthEntry(prep.entries[buyer], {
-      expiration: prep.expiresLedger, contextRuleIds: [0],
+      expiration: prep.expiresLedger, contextRuleIds: [0, 0],
     });
     btn.textContent = 'Settling in one contract call...';
     const result = await api('/api/soroban/submit', {
@@ -2135,7 +2155,7 @@ async function pkSignDeal(btn, buyer) {
     const kit = await pkKit();
     sorobanSigned[buyer] = await kit.signAuthEntry(
       sorobanPrep.entries[buyer], {
-        expiration: sorobanPrep.expiresLedger, contextRuleIds: [0],
+        expiration: sorobanPrep.expiresLedger, contextRuleIds: [0, 0],
       });
     render();
   } catch (e) {
