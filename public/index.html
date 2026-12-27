@@ -586,7 +586,8 @@
         2. Tap the group test and approve once more. You pay 1 XLM from the
         passkey wallet, a labelled demo buyer pays 1 XLM, and a throwaway
         testnet merchant gets 2 XLM in one contract call. If either side
-        does not sign, nobody pays. Testnet only, no real money.</p>
+        does not sign, no share moves (the coordinator can still pay the
+        small network fee on a failed submit). Testnet only, no real money.</p>
         <p id="pkStatus" aria-live="polite">No passkey wallet connected on this device yet.</p>
         <p id="pkAddr" class="mono"></p>
         <div id="pkWallets"></div>
@@ -648,8 +649,8 @@
           <a class="hash" href="https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc" target="_blank" rel="noreferrer">1ca3c37e... on the explorer</a>
         </div>
         <div class="proof-card">
-          <div class="tag">Agent deal</div>
-          <h3>An AI agent ran the checkout over HTTP</h3>
+          <div class="tag">x402-style agent deal, gasless for buyers</div>
+          <h3>An AI agent ran the checkout over HTTP, coordinator paid the fee</h3>
           <p>Create answered 402 with each buyer's exact share. Both
           buyer agents approved by header, merchant went 10000 to
           10005, receipt in the response header.</p>
@@ -666,14 +667,14 @@
         </div>
       </div>
       <div class="stat-row">
-        <span><b id="testCount">52</b> gate attack tests, <span class="mono">npm test</span></span>
+        <span><b id="testCount">52</b> gate tests, <span class="mono">npm test</span></span>
         <span><b>19</b> buyers max per deal</span>
         <span><b>0</b> escrow, pool or custody</span>
         <span><b>1</b> transaction for the whole group</span>
       </div>
       <div class="video-box">
         <video controls preload="none" poster="/og.png" src="/snapsplit-demo-90s.mp4"></video>
-        <p class="hint">90 second demo: a deal settles, then a deal refuses.
+        <p class="hint">Two minute demo (126 seconds): a deal settles, then a deal refuses.
         Direct link: <a href="/snapsplit-demo-90s.mp4">snapsplit-demo-90s.mp4</a></p>
       </div>
     </section>

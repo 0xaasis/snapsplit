@@ -61,4 +61,5 @@ the smart wallet key.
 - Each buyer still signs only their own share of one deal
   (`deal_id`, merchant, token, amount, expiry). If any entry is
   missing, wrong, or short on balance, the whole call reverts and
-  nobody pays. The contract never holds funds.
+  no buyer share moves, and the coordinator still pays the network
+fee for a submitted failed call. The contract never holds funds.

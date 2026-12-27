@@ -17,7 +17,9 @@ kind of deal, using a Soroban contract.
    and `token.transfer(buyer, merchant, amount)`. Money goes straight from
    each buyer to the merchant. The contract never holds funds.
 6. If any buyer did not sign, is short on balance, the deal expired, or the
-   `deal_id` was already settled, the whole call reverts and nobody pays.
+   `deal_id` was already settled, the whole call reverts and no buyer
+   share moves. The coordinator still pays the network fee for a
+   submitted failed call.
 
 The contract rejects: mismatched list lengths, 0 or more than 19 buyers,
 zero or negative amounts, duplicate buyers, expired deals, and replayed
@@ -48,7 +50,7 @@ stellar CLI 30.1.0. Wasm sha256:
 | Wasm upload | [`2f2d31fb…d35d07e`](https://stellar.expert/explorer/testnet/tx/2f2d31fb93dfd8a5d8b07b29f6587c2a7e175a07195f1437681e10302d35d07e) |
 | Deploy | [`ea0fde76…778353b3`](https://stellar.expert/explorer/testnet/tx/ea0fde7669b7d9d31a23b10ea4bcc33401425ab19a0d02bafc96259a778353b3) |
 | Settle, 3 buyers, success | [`52279566…c11b646f`](https://stellar.expert/explorer/testnet/tx/5227956667b52a534337fc0477142d60d8a8ef30b6789572f25e60a5c11b646f) |
-| Settle, buyer 3 short, failed, nobody paid | [`41c44da9…337a9e`](https://stellar.expert/explorer/testnet/tx/41c44da9be7eb629a6753c2e1d9eaa72d0bd53e96fcd5c5b093603339b337a9e) |
+| Settle, buyer 3 short, failed, no share moved, coordinator fee only | [`41c44da9…337a9e`](https://stellar.expert/explorer/testnet/tx/41c44da9be7eb629a6753c2e1d9eaa72d0bd53e96fcd5c5b093603339b337a9e) |
 
 - Success deal_id `16924afc5622013c301a5f9d9661e076cc29ce7ee57446ef38041c1e1e527a5e`.
   Buyers paid 10, 20 and 30 XLM through the native XLM token contract.
@@ -78,9 +80,16 @@ stellar CLI 30.1.0. Wasm sha256:
   [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b)
   Wallets sign the authorization preimage, not the entry; the server
   rebuilds the signed entry from the returned signature.
-- Phone signing stays classic SEP-7: the Stellar Wallets Kit
+- Phone signing in Soroban mode works through the passkey wallet
+  on the live page, proven from a real phone on 27 Dec 2026: the
+  passkey wallet paid 1 XLM, a demo buyer paid 1 XLM, and the
+  merchant got 2 XLM in one call,
+  [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
+  WalletConnect phone signing is not wired: the Stellar Wallets Kit
   WalletConnect module cannot sign auth entries and needs our own
-  WalletConnect project ID.
+  WalletConnect project ID. Classic phone signing goes over SEP-7,
+  callback proven with a real signed XDR, a real mobile wallet scan
+  not tested yet.
 - Testnet only. The RPC URL is fixed to testnet in the helper.
 - A signed auth entry is not tied to the transaction that carries it.
   Anyone holding all signed entries can submit them until their expiry
@@ -92,9 +101,12 @@ stellar CLI 30.1.0. Wasm sha256:
   so it cannot be replayed, but `is_settled` would need a restore.
 - Simulation catches failures before signing, but balances can change
   between simulation and submission. That is safe: the call just fails.
-- Buyers pay in one token per deal. Contract (C...) smart wallet
-  buyers are accepted and proven on testnet with a simulated
-  passkey (not a real device): see `docs/smart-account-buyer.md`.
+- Buyers pay in one token per deal. Merchant and buyers in Soroban
+  mode may be G or C addresses; in the classic flow both are G only.
+  Contract (C...) smart wallet buyers are accepted and proven on
+  testnet, first with a simulated passkey (e0c89ac9..., 27 Dec 2026
+  NPT, not a real device) and then from a real phone (49e8c043...).
+  See `docs/smart-account-buyer.md` and `docs/passkey-wallet.md`.
   Submit re-simulates in enforce mode after signing, because
   recording simulation never runs a smart wallet's `__check_auth`
   and its footprint would miss the wallet's signer storage.

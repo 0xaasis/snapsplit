@@ -76,5 +76,8 @@
   "real_phone_passkey_wallet": "CDMVC45XZK72N362DWH47E7LQZRTGUE7I3NUTORBZ6TEV27YCGDM77VY",
   "real_phone_passkey_note": "after the video, 27 Dec 2026: group test run from a real phone on the live page, passkey wallet 1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one settle call, successful on testnet",
   "video_resolution": "1920x1080 (1080p, 16:9)",
-  "captions": "word by word captions burned in, synced to the voiceover; caption file docs/snapsplit-demo-captions.ass"
+  "captions": "word by word captions burned in, synced to the voiceover; caption file docs/snapsplit-demo-captions.ass",
+  "video_hosted": "https://snapsplit.pages.dev/snapsplit-demo-90s.mp4",
+  "video_note": "126.2 seconds, about two minutes; the 90s in the filename is old and the link is unchanged. Same file in the repo at docs/snapsplit-demo-90s.mp4 and hosted with the demo.",
+  "provenance": "Hashes in this file come from separate runs on the dates in README (NPT): demo scenes 25 Dec, fee-bump and SEP-7 26 Dec, smart wallet and real phone passkey 27 Dec. Not one single run."
 }

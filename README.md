@@ -8,8 +8,11 @@ group link, no addresses collected upfront. Each buyer signs
 their own payment inside one Stellar transaction. If every payment
 works, the merchant gets the full amount in one shot. If one buyer
 cannot pay, the whole transaction fails and no buyer balance moves.
-No escrow, no pool, no custody. We did not need a contract, Stellar's
-atomic transactions are the contract.
+No escrow, no pool, no custody. The classic flow needs no SnapSplit
+contract, Stellar's atomic transactions do the all-or-nothing part.
+An optional Soroban mode sits next to it. Nobody pays means no buyer
+share and no merchant amount moves on a failed deal; the coordinator
+can still pay the small network fee for a submitted failed transaction.
 
 ## Try it live
 
@@ -20,7 +23,9 @@ Two minute demo video, real screen recording of the current UI,
 success and refused scenes, explorer proof on screen, spoken
 voiceover with word by word captions burned in:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-The video is hosted with the demo, it is not in this repo. Its
+The video is hosted with the demo, and the same file is in this repo
+at `docs/snapsplit-demo-90s.mp4` (the 90s in the filename is old, the
+video runs about two minutes, 126.2 seconds). Its
 script is in `docs/demo-script.md`, the caption file is
 `docs/snapsplit-demo-captions.ass`, and the record of the proof run
 behind it is in `docs/demo-video-result.json`.
@@ -54,6 +59,8 @@ transaction is only adopted after it verifies against this deal's
 buyers, shares, merchant and canonical hash.
 
 ## Proof
+
+All dates in this README are Nepal time (NPT, UTC+5:45).
 
 ### 25 Dec 2026, the demo run
 
@@ -131,7 +138,7 @@ are also 26 Dec, listed with the hashes.
 | Fee-bump deal | 26 Dec 2026 | Fee escalation shape, inner unchanged | [1ca3c37e...](https://stellar.expert/explorer/testnet/tx/1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc) |
 | SEP-7 callback deal | 26 Dec 2026 | Signed XDR posted to callback, settled | [5d131ecf...](https://stellar.expert/explorer/testnet/tx/5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635) |
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
-| Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
+| Soroban smart wallet buyer | 27 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 | Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
 | Passkey wallet wiring | 27 Dec 2026 | Kit create, relay deploy, fund, sign entry, settle 1+1 XLM. Software authenticator proof of the same code path | [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0) |
 | Real phone passkey group settle | 27 Dec 2026 | Passkey wallet `CDMVC4...77VY` created on a real phone paid 1 XLM, demo buyer paid 1 XLM, merchant got 2 XLM in one contract call | [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe) |
@@ -245,7 +252,8 @@ flowchart LR
 
 ## Who pays, and what it would charge
 
-The coordinator sponsors the network fee, and buyers never paid it
+The coordinator subsidises the network fee (whoever runs the server
+pays it, buyers are gasless here), and buyers never paid it
 in the first place: the coordinator is the transaction source, each
 buyer is only the source of their own payment operation. At submit
 time the signed deal is wrapped in a fee-bump envelope with the
@@ -309,8 +317,9 @@ Stellar classic transactions instead of Solana, up to 19 buyers with
 custom shares instead of 2 or 3 equal shares, path payments so
 buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
-persistent deals across restarts, fee escalation without re-signing, and 52 attack tests against the
-real API.
+deals that persist across restarts on the local server (the hosted
+demo is stateless, state travels in the link), fee escalation without
+re-signing, and 52 gate tests against the real API.
 
 On Stellar itself, the existing split projects mostly take the
 escrow road. [StellarSplit's contracts](https://github.com/jerrymusaga/split-contracts)
@@ -328,17 +337,17 @@ money: either the one transaction applies, or nothing moved.
 | OneTab (Solana) | Nowhere, one atomic transaction | Whole transaction reverts |
 | SnapSplit (Stellar) | Nowhere, one atomic transaction | Whole transaction fails, only coordinator fee moves |
 
-The card and travel versions of group payment all hold money
-somewhere while the group decides. OneTab and Paysquad put
-authorisation holds on cards. Maytes holds the group's money with
-the organiser side until the booking completes. Splitkart and
-MakeMyTrip style flows collect first and refund if the group falls
-short, so somebody waits for their own money back. SnapSplit is
-crypto-native instead: no holds, no collection, no refund queue.
-Either the one atomic transaction settles instantly for the whole
-group, or nothing moved at all.
+The card versions of group payment put a hold somewhere while the
+group decides. Hands In authorises each share at the processor.
+[Maytes](https://maytes.co/news-and-blog/the-48-hours-after-the-organiser-commits/)
+places a hold on the organiser's card for the unpaid balance, and
+charges the organiser for shares still unpaid after 48 hours.
+SnapSplit is crypto-native instead: no holds, no collection, no
+refund queue. Either the one atomic transaction settles instantly
+for the whole group, or no share moved at all.
 
-OrbitPay is the closest Stellar neighbour in the other direction:
+[OrbitPay](https://github.com/GPOLNFT/orbitpay) is the closest
+Stellar neighbour in the other direction:
 one client pays, and the money splits out to many recipients as a
 revenue share. SnapSplit runs the opposite way. Many buyers pay in,
 one merchant receives the full amount, and only if every buyer
@@ -352,19 +361,19 @@ USDC: group tickets, limited drops, a table or a trip paid by the
 group at the point of sale. It is not a bill splitting app for
 friends after dinner.
 
-Built inside the hackathon window: proof transaction 21 Dec
-2026, app and hosted demo landed by 26 Dec 2026, and the Soroban
-mode proofs above landed 26 to 27 Dec 2026.
-The git history shows the same dates.
+Built inside the hackathon window (14 to 29 Dec 2026): proof
+transaction 21 Dec 2026, app and hosted demo landed by 26 Dec 2026,
+and the Soroban mode proofs above landed 26 to 27 Dec 2026, all NPT.
+Public commits start 25 Dec 2026, inside that window.
 
 ## Tests
 
 ```
-npm run check   # syntax check every shipped script, no network
+npm run check   # syntax check the shipped JS scripts, no network
 npm test        # gate tests against live testnet
 ```
 
-52 gate attack tests against the real API on testnet, fresh accounts
+52 gate tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 27 Dec 2026:
 52 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
@@ -426,10 +435,12 @@ approval settling with a PAYMENT-RESPONSE receipt.
 - Buyers need a Stellar wallet and a balance. This is for merchants
   and communities already taking USDC, not for every shopper on
   day one.
-- Merchant and buyer addresses are plain G accounts in this version.
+- In the classic flow the merchant and buyers are plain G accounts
+  only. In Soroban mode the merchant and buyers may be G or C
+  addresses. Muxed M addresses are refused in both.
   Muxed (M) addresses, which some exchanges and payment services hand
   out, and contract (C) smart wallet addresses are refused with a
-  plain message instead of being half-supported. A C address cannot
+  plain message in classic instead of being half-supported. A C address cannot
   be the source of a classic payment op or sign the classic envelope,
   so smart wallet buyers cannot use the classic flow. A deal with a
   C buyer is flagged Soroban-only and settles through Soroban mode
@@ -515,7 +526,9 @@ kind of deal, using a Soroban contract.
    and `token.transfer(buyer, merchant, amount)`. Money goes straight from
    each buyer to the merchant. The contract never holds funds.
 6. If any buyer did not sign, is short on balance, the deal expired, or the
-   `deal_id` was already settled, the whole call reverts and nobody pays.
+   `deal_id` was already settled, the whole call reverts and no buyer
+   share moves. The coordinator still pays the network fee for a
+   submitted failed call.
 
 The contract rejects: mismatched list lengths, 0 or more than 19 buyers,
 zero or negative amounts, duplicate buyers, expired deals, and replayed
@@ -575,10 +588,13 @@ stellar CLI 30.1.0. Wasm sha256:
   proof, merchant 10000 to 10015, signed with local throwaway keys:
   [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef)
   (`docs/soroban-mode-proof.mjs` reruns it).
-- Phone signing for Soroban mode is not wired. The Stellar Wallets
-  Kit WalletConnect module does not support `signAuthEntry`, and it
-  needs our own WalletConnect project ID. Phone buyers sign the
-  classic deal over SEP-7 instead, proven above.
+- Phone signing for Soroban mode works through the passkey wallet
+  on the live page, proven from a real phone on 27 Dec 2026
+  (49e8c043...). WalletConnect phone signing is not wired: the
+  Stellar Wallets Kit WalletConnect module does not support
+  `signAuthEntry`, and it needs our own WalletConnect project ID.
+  Classic phone signing goes over SEP-7, callback proven with a
+  real signed XDR, a real mobile wallet scan not tested yet.
 - Testnet only. The RPC URL is fixed to testnet in the helper.
 - A signed auth entry is not tied to the transaction that carries it.
   Anyone holding all signed entries can submit them until their expiry

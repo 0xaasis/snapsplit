@@ -1,7 +1,8 @@
 # Demo video script
 
 The shipped video (hosted at snapsplit.pages.dev/snapsplit-demo-90s.mp4,
-126s, 1920x1080, not in this repo) is a real screen recording of the
+about two minutes, 126.2s, 1920x1080, same file in this repo at
+docs/snapsplit-demo-90s.mp4, the 90s in the filename is old) is a real screen recording of the
 live app and the Stellar explorer, with a spoken voiceover and
 word by word captions burned in, synced to the voice. The caption
 file is `docs/snapsplit-demo-captions.ass`. The scene
@@ -72,11 +73,13 @@ See `docs/passkey-wallet.md`.
 
 ## Scene 9, close
 
-"Classic flow needs no contract. No escrow, no pool. Fifty-two
-attack tests, fresh proof every run. Testnet only."
+"Classic flow needs no contract of ours. No escrow, no pool.
+Fifty-two gate tests, fresh proof every run. Testnet only."
+(script wording for the next render; the current video says
+the older wording in this scene)
 
-The classic flow needs no contract; Soroban is an optional second
-mode with the same all-or-nothing rule. 52/52 attack tests against
+The classic flow needs no SnapSplit contract; Soroban is an optional
+second mode with the same all-or-nothing rule. 52/52 gate tests against
 the real API, `npm test`. Fresh proof every run, `npm run demo`.
 
 ## Audio check
