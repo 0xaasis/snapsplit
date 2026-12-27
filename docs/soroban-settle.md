@@ -63,7 +63,7 @@ stellar CLI 30.1.0. Wasm sha256:
 | Settle, buyer 3 short, failed, no share moved, coordinator fee only, previous contract | [`41c44da9…337a9e`](https://stellar.expert/explorer/testnet/tx/41c44da9be7eb629a6753c2e1d9eaa72d0bd53e96fcd5c5b093603339b337a9e) |
 
 - The current contract above superseded the previous one
-  (`CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC`) on 27 Dec 2026, after an audit found the old auth
+  (`CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC`) on 27 Dec 2026, after a review found the old auth
   args bound only each buyer's own amount, so a relayer could
   have settled a subset of a group. The success and failure
   proofs below ran on that previous contract. The current

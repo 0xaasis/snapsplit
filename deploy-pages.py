@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Deploy the hosted demo to Cloudflare Pages (advanced mode _worker.js).
 
-Run ./build-worker.sh first. The credential comes from the registered
-custom.cloudflare connection; the raw token never appears here. Only
-touches the snapsplit Pages project.
+Run ./build-worker.sh first. Set CLOUDFLARE_ACCOUNT_ID and point
+SNAP_DEPLOY_HELPER at a folder holding a dynamic_credentials helper
+(add_surrogate_to_request, read_json_response); the raw token never
+appears here. Only touches the snapsplit Pages project.
 
 First deploy only:
   python3 deploy-pages.py --init-config
@@ -14,7 +15,7 @@ working. Re-running --init-config rotates the secret and kills every
 open deal link.
 """
 import base64, hashlib, json, os, secrets, sys, urllib.parse, urllib.request, uuid
-sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
+sys.path.insert(0, os.environ.get("SNAP_DEPLOY_HELPER", ""))
 from dynamic_credentials import add_surrogate_to_request, read_json_response
 
 BASE = "https://api.cloudflare.com/client/v4"
@@ -36,7 +37,7 @@ def call(method, path, body=None, ctype=None):
     req = urllib.request.Request(BASE + path, method=method, data=body)
     if ctype:
         req.add_header("Content-Type", ctype)
-    add_surrogate_to_request(req, "custom.cloudflare", allowed_hosts=["api.cloudflare.com"])
+    add_surrogate_to_request(req, os.environ.get("SNAP_CREDENTIAL_NAME", "cloudflare"), allowed_hosts=["api.cloudflare.com"])
     return _open(req)
 
 def call_jwt(method, path, jwt, body=None, ctype=None):
@@ -47,11 +48,10 @@ def call_jwt(method, path, jwt, body=None, ctype=None):
     return _open(req)
 
 def account_id():
-    # Read only, to find the account that holds the Pages projects.
-    status, body = call("GET", "/zones?name=" + urllib.parse.quote("digg.fun"))
-    if status != 200 or not body.get("result"):
-        raise SystemExit(f"account lookup failed HTTP {status}")
-    return body["result"][0]["account"]["id"]
+    acct = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    if not acct:
+        raise SystemExit("set CLOUDFLARE_ACCOUNT_ID first")
+    return acct
 
 def multipart(fields):
     boundary = "----cfpy" + uuid.uuid4().hex
