@@ -9,14 +9,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SnapSplit">
 <meta property="og:title" content="SnapSplit - everyone pays together, or nobody pays at all">
-<meta property="og:description" content="A merchant gets the full amount in one Stellar transaction, or nothing moves for anyone. No escrow, no pool, no custody.">
+<meta property="og:description" content="A merchant gets the full amount in one Stellar transaction, or no buyer money moves. No escrow, no pool, no custody.">
 <meta property="og:url" content="https://snapsplit.pages.dev/">
 <meta property="og:image" content="https://snapsplit.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SnapSplit - everyone pays together, or nobody pays at all">
-<meta name="twitter:description" content="Group checkout on Stellar. One atomic transaction for the whole group, or nothing moves.">
+<meta name="twitter:description" content="Group checkout on Stellar. One atomic transaction for the whole group, or no buyer money moves.">
 <meta name="twitter:image" content="https://snapsplit.pages.dev/og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 4a16 16 0 0 1 15.2 21.5' fill='none' stroke='%231F7A4D' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M31.3 31.3a16 16 0 0 1-22.6 0' fill='none' stroke='%231F7A4D' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M4.8 25.5A16 16 0 0 1 14.5 5.2' fill='none' stroke='%23E8A317' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="/qr.js" defer></script>
@@ -476,7 +476,7 @@
     <div class="hero">
       <h1>Everyone pays together,<br>or <em>nobody</em> pays at all.</h1>
       <p>One group checkout on Stellar. The merchant gets the full amount in a
-      single transaction, or nothing moves for anyone.</p>
+      single transaction, or no buyer money moves.</p>
       <div class="hero-points">
         <span>No escrow, nobody holds the money</span>
         <span>One transaction for the whole group</span>
@@ -1181,9 +1181,9 @@ function expiryText() {
 }
 function statusHeadline(d) {
   if (d.status === 'settled') return 'Paid. Everyone paid together.';
-  if (d.status === 'failed') return 'This deal did not go through. Nobody was charged.';
-  if (d.status === 'expired') return 'Time ran out. Nobody was charged.';
-  if (d.status === 'cancelled') return 'Cancelled. Nobody was charged.';
+  if (d.status === 'failed') return 'This deal did not go through. No buyer was charged. The coordinator may have paid a small network fee.';
+  if (d.status === 'expired') return 'Time ran out. No buyer was charged. The coordinator may have paid a small network fee.';
+  if (d.status === 'cancelled') return 'Cancelled. No buyer was charged. The coordinator may have paid a small network fee.';
   if (d.status === 'blocked') return 'Everyone signed, but one thing needs fixing first.';
   if (d.status === 'filling') return 'Spots are open. Claim yours below.';
   if (d.status === 'locking') return 'Group is full. Locking the deal...';
@@ -2107,8 +2107,7 @@ function pkShow(contractId, status) {
     $('pkAddr').innerHTML = 'Smart wallet: ' + esc(pkContractId) +
       (check && check.exists && check.explorerUrl
         ? ' <a href="' + esc(check.explorerUrl) +
-          '" target="_blank" rel="noreferrer">explorer</a>' +
-          ' (the explorer can take a minute to index a new wallet)'
+          '" target="_blank" rel="noreferrer">explorer</a>'
         : ' (not confirmed on chain yet, no explorer link until it is)');
   }
   if ($('pkTest')) {
@@ -2365,7 +2364,7 @@ async function pkTestRun(btn) {
   } catch (e) {
     if ($('pkStatus')) {
       $('pkStatus').textContent = pkFriendly(e) +
-        ' Nobody was charged unless the settle transaction landed.';
+        ' No buyer was charged unless the settle transaction landed.';
     }
   } finally {
     btn.disabled = false;
