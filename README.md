@@ -133,7 +133,8 @@ are also 26 Dec, listed with the hashes.
 | Soroban mode, wired API | 27 Dec 2026 | Prepare, sign entries, one call settles, merchant 10000 to 10015 | [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef) |
 | Soroban smart wallet buyer | 26 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 | Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
-| Passkey wallet wiring | 27 Dec 2026 | Kit create, relay deploy, fund, sign entry, settle 1+1 XLM. Software authenticator proof. A passkey wallet was created on a real phone on 27 Dec, group settle tx from that phone still open | [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0) |
+| Passkey wallet wiring | 27 Dec 2026 | Kit create, relay deploy, fund, sign entry, settle 1+1 XLM. Software authenticator proof of the same code path | [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0) |
+| Real phone passkey group settle | 27 Dec 2026 | Passkey wallet `CDMVC4...77VY` created on a real phone paid 1 XLM, demo buyer paid 1 XLM, merchant got 2 XLM in one contract call | [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe) |
 | Relayer fee, classic | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.00003 | [bad27568...](https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3) |
 | Relayer fee, Soroban | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.0077062 | [f716379d...](https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae) |
 | x402-style agent deal, hosted | 27 Dec 2026 | Agent create 402, buyers approve by PAYMENT-SIGNATURE header, merchant 10000 to 10005, PAYMENT-RESPONSE receipt | [0e029fb1...](https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30) |
@@ -432,9 +433,9 @@ approval settling with a PAYMENT-RESPONSE receipt.
   be the source of a classic payment op or sign the classic envelope,
   so smart wallet buyers cannot use the classic flow. A deal with a
   C buyer is flagged Soroban-only and settles through Soroban mode
-  instead, where C buyers are accepted and proven on testnet with a
-  simulated passkey (not a real phone or browser passkey, see
-  `docs/smart-account-buyer.md`). Supporting muxed
+  instead, where C buyers are accepted and proven on testnet, first
+  with a simulated passkey and then with a real phone passkey group
+  settle on 27 Dec 2026 (see `docs/passkey-wallet.md`). Supporting muxed
   properly means resolving the base account for balance and trustline
   checks while paying the muxed destination. Roadmap, not a claim.
 
@@ -601,10 +602,12 @@ stellar CLI 30.1.0. Wasm sha256:
   `docs/smart-account-buyer.md`, `node scripts/smart-buyer-demo.js`.
   The real device flow is on the live page now: create a passkey
   wallet in one tap, run the group test in a second tap, or claim a
-  spot and sign in a real deal. Wiring is proven with a software
-  authenticator. A passkey wallet was created on a real phone
-  on 27 Dec, the group settle tx from that phone is still open. See
-  `docs/passkey-wallet.md`.
+  spot and sign in a real deal. Wiring was proven first with a
+  software authenticator, then on a real phone on 27 Dec 2026: the
+  passkey wallet `CDMVC4...77VY` paid 1 XLM, the demo buyer paid
+  1 XLM, and the merchant got 2 XLM in one contract call,
+  [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
+  See `docs/passkey-wallet.md`.
 
 Demo video script: [docs/demo-script.md](docs/demo-script.md).
 

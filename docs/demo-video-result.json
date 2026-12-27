@@ -65,12 +65,16 @@
     "refuses all or nothing",
     "USDC path payments SEP-7 phone signing",
     "Soroban second mode",
-    "smart wallet buyer, simulated passkey, real phone tap still open",
+    "smart wallet buyer, test passkey in the video",
     "classic flow needs no contract, 52 tests"
   ],
   "soroban_smart_wallet_tx": "e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee",
   "soroban_smart_wallet": "CAB634LCQX7YUD4N366YBQWXZX4YSIE42OPZOIMRL5UHC3HTDFJGPXVM",
-  "soroban_note": "smart wallet paid 25 of 50 XLM in one settle call on testnet; simulated passkey on a computer, real phone tap still open, no group settle tx from a real phone yet",
+  "soroban_note": "in the video: smart wallet paid 25 of 50 XLM in one settle call on testnet; simulated passkey on a computer, stated in the video",
+  "real_phone_passkey_tx": "49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe",
+  "real_phone_passkey_explorer": "https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe",
+  "real_phone_passkey_wallet": "CDMVC45XZK72N362DWH47E7LQZRTGUE7I3NUTORBZ6TEV27YCGDM77VY",
+  "real_phone_passkey_note": "after the video, 27 Dec 2026: group test run from a real phone on the live page, passkey wallet 1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one settle call, successful on testnet",
   "video_resolution": "1920x1080 (1080p, 16:9)",
   "captions": "word by word captions burned in, synced to the voiceover; caption file docs/snapsplit-demo-captions.ass"
 }

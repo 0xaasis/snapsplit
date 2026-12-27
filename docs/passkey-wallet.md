@@ -60,7 +60,7 @@ whole call settles.
 - A C buyer entry keeps its V2 credentials from simulation. The V1
   downgrade G wallets get would break the passkey signature.
 
-## Proof, and what is still open
+## Proof
 
 Wiring proof, 27 Dec 2026: the exact browser code path ran against
 a local server with a **software authenticator**, a P-256 key in a
@@ -78,7 +78,15 @@ That is not a real device passkey and is not claimed as one.
   was refused first:
   [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0)
 
-A passkey wallet was created on a real phone on 27 Dec 2026
-(deploy and funding on chain). The group test settle from that
-phone is still open, no settle hash is claimed here; the wiring
-proof above is the on-chain record.
+Real phone proof, 27 Dec 2026: a passkey wallet created on a real
+phone ran the group test on the live page and settled.
+
+- Wallet: `CDMVC45XZK72N362DWH47E7LQZRTGUE7I3NUTORBZ6TEV27YCGDM77VY`
+- Group test settle, passkey wallet 1 XLM + demo buyer 1 XLM,
+  merchant got 2 XLM in one `settle` call on the SnapSplit
+  contract, successful on testnet:
+  [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe)
+
+The chain alone cannot show which device held the passkey; the
+wallet was created and the test was run from the phone on the live
+page, and the settle above is the on-chain record of that run.

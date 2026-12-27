@@ -25,9 +25,11 @@ Honest limit: that signature was a **simulated passkey**. A
 passkey-format key was made on a computer and signed in the same
 format a device passkey would. It was not a real phone or browser
 passkey, and this repo does not claim one from this tx. The real
-device flow is built on the live page, a passkey wallet was
-created on a real phone on 27 Dec 2026, and the group settle tx
-from that phone is still open. See `docs/passkey-wallet.md`.
+device flow is built on the live page and was run from a real
+phone on 27 Dec 2026: the passkey wallet `CDMVC4...77VY` paid
+1 XLM in the group test and the merchant got 2 XLM in one call,
+[49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
+See `docs/passkey-wallet.md`.
 
 Rerun the check, plus a fresh prepare with that smart wallet as a
 buyer through the real API:

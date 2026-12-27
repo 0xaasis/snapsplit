@@ -59,13 +59,16 @@ Show: Varial "Confirm Authorizations" popup (settle + transfer).
 
 "Smart wallets work there too. A C address paid its share on testnet,
 That passkey was simulated
-on a computer. A passkey wallet has since been created on a real
-phone, the group settle tx from that phone is still open."
+on a computer."
 
 Proof card: smart wallet `CAB634LC...JGPXVM`, 10 + 25 + 15 = 50 XLM
-in one settle call, tx `e0c89ac9...c5bee`. The passkey was simulated
-on a computer, not a real device passkey. See
-`docs/smart-account-buyer.md`.
+in one settle call, tx `e0c89ac9...c5bee`. The passkey in the video
+was simulated on a computer, not a real device passkey, and the
+video says so. After the video was made, the group test was run
+from a real phone on 27 Dec 2026 and settled, passkey wallet
+1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one call:
+[49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
+See `docs/passkey-wallet.md`.
 
 ## Scene 9, close
 
