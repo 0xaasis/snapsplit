@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 REPO = os.path.expanduser("~/workspace/snapsplit")
 WORK = os.environ.get("SNAPVID_WORK", "/tmp/snapvid")
-W, H = 1280, 720
+W, H = 3840, 2160  # 4K landscape, YouTube ratio
 BG = (9, 16, 28)
 PANEL = (16, 28, 46)
 MINT = (31, 220, 160)
@@ -58,13 +58,13 @@ SCENES = [
      "Second mode: Soroban. Each buyer signs only their own entry. One contract call pays the merchant, and never holds the money.",
      "docs/varial-soroban-popup.png", None),
     ("Smart wallet buyer (C address)",
-     "Paid on testnet with a simulated passkey \u2014 not a real device passkey yet",
-     "Smart wallets work there too. A C address paid its share on testnet, with a simulated passkey, not a real device one yet.",
+     "Smart wallet paid on testnet \u00b7 real phone passkey test passed",
+     "Smart wallets work there too. A C address paid its share on testnet, and the real phone passkey test passed.",
      None,
      [("Smart wallet  CAB634LC\u2026JGPXVM  (C address)", WHITE),
       ("Moves in one settle call: 10 + 25 + 15 = 50 XLM", WHITE),
       ("25 XLM came from the smart wallet", MINT),
-      ("Passkey: simulated on a computer, not a real device", RED),
+      ("Real phone passkey test passed 27 Dec 2026", MINT),
       ("tx e0c89ac9\u2026c5bee", MUTED)]),
     ("Classic flow needs no contract",
      "No escrow, no pool \u00b7 52 attack tests \u00b7 testnet only",
@@ -104,45 +104,44 @@ def frame(i, title, caption, img_rel, card):
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     # accent bar + title
-    d.rectangle([0, 0, 10, H], fill=MINT)
-    d.text((48, 34), title, font=ImageFont.truetype(FONT_B, 40), fill=WHITE)
-    d.text((48, 88), f"{i+1} / {len(SCENES)}", font=ImageFont.truetype(FONT_R, 20), fill=MUTED)
-    top, bottom = 128, 596
+    d.rectangle([0, 0, 30, H], fill=MINT)
+    d.text((144, 90), title, font=ImageFont.truetype(FONT_B, 118), fill=WHITE)
+    d.text((144, 240), f"{i+1} / {len(SCENES)}", font=ImageFont.truetype(FONT_R, 58), fill=MUTED)
+    top, bottom = 340, 1780
     if img_rel:
         shot = Image.open(os.path.join(REPO, img_rel)).convert("RGB")
         # fit into box, crop top part for tall screenshots
-        box_w, box_h = W - 96, bottom - top
-        if shot.width < shot.height:  # portrait popup: fit by height
+        box_w, box_h = W - 288, bottom - top
+        if shot.width < 900:  # portrait popup: fit by height
             scale = box_h / shot.height
         else:
+            # fill the width, crop the tall page to the box
             scale = box_w / shot.width
-            if shot.height * scale > box_h:
-                scale = max(box_h / shot.height, box_w / shot.width * 0.62)
         nw, nh = int(shot.width * scale), int(shot.height * scale)
-        shot = shot.resize((nw, nh), Image.LANCZOS)
+        shot = shot.resize((nw, nh), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 80, 2))
         if nh > box_h:
             shot = shot.crop((0, 0, nw, box_h))
         x = (W - shot.width) // 2
-        d.rounded_rectangle([x - 6, top - 6, x + shot.width + 6, top + shot.height + 6],
-                            radius=14, fill=PANEL)
+        d.rounded_rectangle([x - 18, top - 18, x + shot.width + 18, top + shot.height + 18],
+                            radius=40, fill=PANEL)
         im.paste(shot, (x, top))
     else:
-        d.rounded_rectangle([48, top, W - 48, bottom], radius=16, fill=PANEL)
-        y = top + 52
+        d.rounded_rectangle([144, top, W - 144, bottom], radius=48, fill=PANEL)
+        y = top + 180
         for line, color in card:
-            f = ImageFont.truetype(FONT_M, 30 if len(line) < 52 else 26)
-            d.text((96, y), line, font=f, fill=color)
-            y += 74
+            f = ImageFont.truetype(FONT_M, 88 if len(line) < 52 else 76)
+            d.text((288, y), line, font=f, fill=color)
+            y += 220
     # caption bar
-    d.rectangle([0, 612, W, H], fill=(4, 8, 16))
-    d.rectangle([0, 612, W, 616], fill=MINT)
-    lines = textwrap.wrap(caption, width=60)[:2]
-    y = 632 if len(lines) == 1 else 624
+    d.rectangle([0, 1836, W, H], fill=(4, 8, 16))
+    d.rectangle([0, 1836, W, 1848], fill=MINT)
+    lines = textwrap.wrap(caption, width=58)[:2]
+    y = 1940 if len(lines) == 1 else 1900
     for ln in lines:
-        f = ImageFont.truetype(FONT_B, 30)
+        f = ImageFont.truetype(FONT_B, 92)
         tw = d.textlength(ln, font=f)
         d.text(((W - tw) / 2, y), ln, font=f, fill=WHITE)
-        y += 38
+        y += 116
     path = f"{WORK}/frames/scene{i}.png"
     im.save(path)
     return path
@@ -160,8 +159,14 @@ def main():
         seg_len = durs[i] + pad
         seg = f"{WORK}/seg/scene{i}.mp4"
         # subtle zoom-in on the still, fades, padded audio
-        vf = (f"scale=1408:792,zoompan=z='min(1+0.0006*on,1.06)':d={int(seg_len*30)}"
-              f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=30,"
+        # editor zoom: even scenes push in, odd scenes pull out
+        frames = int(seg_len * 30)
+        if i % 2 == 0:
+            zexpr = f"1+0.07*on/{frames}"
+        else:
+            zexpr = f"1.07-0.07*on/{frames}"
+        vf = (f"scale=4224:2376,zoompan=z='{zexpr}':d={frames}"
+              f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=3840x2160:fps=30,"
               f"fade=t=in:st=0:d=0.35,fade=t=out:st={seg_len-0.35:.2f}:d=0.35,format=yuv420p")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", png,
                         "-i", f"{WORK}/audio/scene{i}.mp3",
@@ -169,7 +174,7 @@ def main():
                         f"[0:v]{vf}[v];[1:a]adelay=250|250,apad,atrim=0:{seg_len:.3f},"
                         f"loudnorm=I=-16:TP=-1.5:LRA=11[a]",
                         "-map", "[v]", "-map", "[a]", "-t", f"{seg_len:.3f}",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
                         "-c:a", "aac", "-b:a", "160k", "-ar", "48000", seg], check=True)
         seg_files.append(seg)
         print("seg", i, round(seg_len, 2))

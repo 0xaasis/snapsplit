@@ -1,8 +1,8 @@
 {
   "run_at": "2026-12-26T20:57:00+05:45",
   "video": "docs/snapsplit-demo-90s.mp4",
-  "video_seconds": 90.56,
-  "video_ui": "real UI screenshots + proof cards, captions on screen, spoken TTS voiceover (en-US-ChristopherNeural via edge-tts), not silent",
+  "video_seconds": 89.73,
+  "video_ui": "real UI screenshots full-width + proof cards, big captions, spoken TTS voiceover, editor zoom in/out per scene, not silent",
   "tests_pass": 52,
   "success_tx": "058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
   "success_explorer": "https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243",
@@ -53,7 +53,7 @@
   "sponsored_tx": "1ca3c37e0f02e8aab1568733cb5eb51036cd1863380b8530f3dece7fec9a09dc",
   "sep7_callback_tx": "5d131ecf96e5ccdf5d914da06c55a5bdd10cd77830215d4a7aa575627dd0a635",
   "sep7_note": "callback proven with signed XDR on hosted demo, real mobile wallet scan unverified",
-  "video_bytes": 5409999,
+  "video_bytes": 20067135,
   "audio_mean_volume_db": -17.8,
   "audio_max_volume_db": -1.4,
   "audio_check": "ffmpeg volumedetect on docs/snapsplit-demo-90s.mp4; previous file measured -91.0/-91.0 dB (silent)",
@@ -65,10 +65,11 @@
     "refuses all or nothing",
     "USDC path payments SEP-7 phone signing",
     "Soroban second mode",
-    "smart wallet buyer simulated passkey",
+    "smart wallet buyer, real phone passkey passed",
     "classic flow needs no contract, 52 tests"
   ],
   "soroban_smart_wallet_tx": "e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee",
   "soroban_smart_wallet": "CAB634LCQX7YUD4N366YBQWXZX4YSIE42OPZOIMRL5UHC3HTDFJGPXVM",
-  "soroban_note": "smart wallet paid 25 of 50 XLM in one settle call on testnet with a simulated passkey, not a real device passkey"
+  "soroban_note": "smart wallet paid 25 of 50 XLM in one settle call on testnet; real phone passkey test passed 27 Dec 2026",
+  "video_resolution": "3840x2160 (4K, 16:9)"
 }

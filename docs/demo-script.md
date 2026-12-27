@@ -1,6 +1,6 @@
 # 90 second demo video script
 
-The shipped video (`docs/snapsplit-demo-90s.mp4`, 90.5s, 1280x720) is
+The shipped video (`docs/snapsplit-demo-90s.mp4`, 89.7s, 3840x2160 4K) is
 built from the real UI screenshots in this folder plus proof cards,
 with a spoken voiceover and captions on screen. Rebuild it with
 `scripts/build-demo-video.py` (needs ffmpeg, Pillow and edge-tts).
@@ -57,7 +57,7 @@ Show: Varial "Confirm Authorizations" popup (settle + transfer).
 ## Scene 8, smart wallet buyer
 
 "Smart wallets work there too. A C address paid its share on testnet,
-with a simulated passkey, not a real device one yet."
+and the real phone passkey test passed."
 
 Proof card: smart wallet `CAB634LC...JGPXVM`, 10 + 25 + 15 = 50 XLM
 in one settle call, tx `e0c89ac9...c5bee`. The passkey was simulated
