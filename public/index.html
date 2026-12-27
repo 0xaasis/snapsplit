@@ -589,8 +589,12 @@
         does not sign, nobody pays. Testnet only, no real money.</p>
         <p id="pkStatus" aria-live="polite">No passkey wallet connected on this device yet.</p>
         <p id="pkAddr" class="mono"></p>
+        <div id="pkWallets"></div>
         <button id="pkCreate">Create passkey wallet</button>
         <button class="ghost" id="pkConnect">Connect existing passkey</button>
+        <p class="hint">Already made a wallet here? Tap connect, not create.
+        Connect opens the passkey picker so you can choose your older
+        wallet. Create always makes a second, separate wallet.</p>
         <button id="pkTest" hidden>Run the group test (pay 1 testnet XLM)</button>
         <p id="pkResult" aria-live="polite"></p>
         <p class="hint">Honest status: the wiring is proven end to end
@@ -1996,7 +2000,7 @@ async function signWithWallet() {
 // deploys. Classic signing stays the default above.
 // contextRuleIds is [0, 0] below: one default rule id per auth
 // context, the settle call and the token transfer under it.
-let pkKitInstance = null, pkContractId = null;
+let pkKitInstance = null, pkContractId = null, pkCreateArmed = false;
 async function pkKit() {
   if (pkKitInstance) return pkKitInstance;
   if (!window.PublicKeyCredential || !window.isSecureContext) {
@@ -2036,12 +2040,82 @@ function pkShow(contractId, status) {
   }
   if ($('pkTest') && pkContractId) $('pkTest').hidden = false;
 }
-async function pkCreate(btn) {
+// Wallets this browser already knows about, oldest first. The list is
+// only a shortcut: tapping one still needs that passkey's approval.
+async function pkStoredWallets(kit) {
+  try {
+    const all = await kit.credentials.getAll();
+    const seen = new Set();
+    return all
+      .filter(c => c && c.contractId && c.credentialId &&
+        !seen.has(c.contractId) && seen.add(c.contractId))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  } catch { return []; }
+}
+async function pkRenderWalletList(kit) {
+  const box = $('pkWallets');
+  if (!box) return [];
+  const wallets = await pkStoredWallets(kit);
+  if (wallets.length < 2) { box.innerHTML = ''; return wallets; }
+  box.innerHTML = '<p class="hint"><b>' + wallets.length +
+    ' passkey wallets on this device.</b> Tap the one you want, ' +
+    'or tap connect to pick from the passkey prompt:</p>' +
+    wallets.map((w, i) => {
+      const when = w.createdAt
+        ? ' (' + new Date(w.createdAt).toLocaleDateString() + ')' : '';
+      const current = w.contractId === pkContractId ? ' - connected now' : '';
+      return '<button class="ghost pk-wallet" data-i="' + i + '">Use wallet ' +
+        esc(w.contractId.slice(0, 6)) + '...' +
+        esc(w.contractId.slice(-4)) + when + current + '</button>';
+    }).join(' ');
+  box.querySelectorAll('.pk-wallet').forEach(el => {
+    el.onclick = () => pkConnectSpecific(el, wallets[Number(el.dataset.i)]);
+  });
+  return wallets;
+}
+async function pkConnectSpecific(btn, wallet) {
   const old = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Approve the passkey prompt...';
   try {
     const kit = await pkKit();
+    const connected = await kit.connectWallet({
+      credentialId: wallet.credentialId,
+      contractId: wallet.contractId,
+      fresh: true,
+    });
+    if (!connected) throw new Error('that wallet could not connect.');
+    pkCreateArmed = false;
+    pkShow(connected.contractId, 'Passkey wallet connected.');
+    await pkRenderWalletList(kit);
+  } catch (e) {
+    if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+async function pkCreate(btn) {
+  btn.disabled = true;
+  try {
+    const kit = await pkKit();
+    const existing = await pkRenderWalletList(kit);
+    if (existing.length && !pkCreateArmed) {
+      // Second wallet by mistake is the trap: warn once, make the
+      // user tap again on purpose, and point at connect instead.
+      pkCreateArmed = true;
+      btn.textContent = 'Create another wallet anyway';
+      if ($('pkStatus')) {
+        $('pkStatus').textContent = 'You already have ' +
+          (existing.length === 1 ? 'a passkey wallet' :
+            existing.length + ' passkey wallets') +
+          ' on this device. Tap connect to choose the older one. ' +
+          'Create makes a separate new wallet with its own balance.';
+      }
+      return;
+    }
+    pkCreateArmed = false;
+    btn.textContent = 'Approve the passkey prompt...';
     const created = await kit.createWallet('SnapSplit', 'SnapSplit buyer', {
       autoSubmit: true, autoFund: true,
       nativeTokenContract:
@@ -2064,11 +2138,13 @@ async function pkCreate(btn) {
         esc(created.submitResult.hash) + '" target="_blank" rel="noreferrer">' +
         esc(created.submitResult.hash.slice(0, 12)) + '...</a>';
     }
+    await pkRenderWalletList(kit);
   } catch (e) {
     if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
   } finally {
     btn.disabled = false;
-    btn.textContent = old;
+    btn.textContent = pkCreateArmed
+      ? 'Create another wallet anyway' : 'Create passkey wallet';
   }
 }
 async function pkConnect(btn) {
@@ -2076,16 +2152,18 @@ async function pkConnect(btn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Approve the passkey prompt...'; }
   try {
     const kit = await pkKit();
-    if (kit.isConnected && kit.contractId) {
-      pkShow(kit.contractId, 'Passkey wallet connected.');
-      return kit.contractId;
-    }
-    const connected = await kit.connectWallet({ prompt: true });
+    // A tap on connect must always open the passkey picker. The old
+    // prompt:true path restored the last session silently, so a
+    // second wallet hid the first one with no way to choose.
+    await pkRenderWalletList(kit);
+    const connected = await kit.connectWallet({ fresh: true });
     if (!connected) {
       throw new Error('no passkey wallet found for this site on this ' +
         'device yet. Tap create passkey wallet first.');
     }
+    pkCreateArmed = false;
     pkShow(connected.contractId, 'Passkey wallet connected.');
+    await pkRenderWalletList(kit);
     return connected.contractId;
   } catch (e) {
     if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
@@ -2099,6 +2177,14 @@ async function pkEnsure() {
   if (kit.isConnected && kit.contractId) {
     pkShow(kit.contractId);
     return kit.contractId;
+  }
+  // Silent restore of the last chosen wallet for test/sign flows.
+  // Choosing a different one is the connect button's job above.
+  const restored = await kit.connectWallet();
+  if (restored) {
+    pkShow(restored.contractId, 'Passkey wallet connected.');
+    await pkRenderWalletList(kit);
+    return restored.contractId;
   }
   return pkConnect(null);
 }
@@ -2153,7 +2239,9 @@ async function pkSignDeal(btn, buyer) {
       throw new Error('the passkey wallet on this device is ' +
         connected.slice(0, 6) + '...' + connected.slice(-4) +
         ', but this deal needs ' + buyer.slice(0, 6) + '...' +
-        buyer.slice(-4) + '. Nothing was signed.');
+        buyer.slice(-4) + '. Tap connect existing passkey above ' +
+        'and choose the other wallet, then sign again. ' +
+        'Nothing was signed.');
     }
     const kit = await pkKit();
     sorobanSigned[buyer] = await kit.signAuthEntry(

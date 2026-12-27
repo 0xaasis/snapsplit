@@ -981,7 +981,13 @@ async function main() {
       pageHtml.includes('id="pkCreate"') && pageHtml.includes('id="pkTest"') &&
       pageHtml.includes('sorobanPasskeySign') &&
       pageHtml.includes('contextRuleIds: [0, 0]') &&
-      pageHtml.includes('/api/passkey/relay'),
+      pageHtml.includes('/api/passkey/relay') &&
+      // Connect must open the picker (fresh), never silently restore
+      // the newest wallet and hide an older one. Create warns first.
+      pageHtml.includes('connectWallet({ fresh: true })') &&
+      !pageHtml.includes('connectWallet({ prompt: true })') &&
+      pageHtml.includes('Create another wallet anyway') &&
+      pageHtml.includes('id="pkWallets"'),
     `relay xdr ${pkRelayXdr.status}, junk ${pkRelayJunk.status}, ` +
     `test deal ${pkTest.status}, missing passkey ${pkMissing.status}, ` +
     `G buyer refused ${pkBadBuyer.status}`);
