@@ -21,8 +21,11 @@ whole call settles.
 
 ## How it works
 
-- The page loads smart-account-kit 0.11.1 from esm.sh, pinned, only
-  when a passkey button is tapped. It deploys an OpenZeppelin smart
+- The page loads smart-account-kit 0.11.1 bundled with the site
+  (`public/passkey-kit.js`, rebuild with `npm run build:passkey`),
+  only when a passkey button is tapped. The esm.sh transform of the
+  kit was broken on iPhone Safari (`SmartAccountKit` undefined), so
+  the kit ships with the page, no CDN. It deploys an OpenZeppelin smart
   account (stellar-accounts v0.8.0 WASM
   `c514d35e...b9e1`) whose only signer is the device passkey,
   checked by the shared WebAuthn verifier

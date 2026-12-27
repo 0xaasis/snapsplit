@@ -1987,8 +1987,10 @@ async function signWithWallet() {
   }
 }
 
-// Passkey smart wallet. smart-account-kit, pinned, loaded on tap
-// like the Varial SDK. The passkey never leaves the device. Deploy
+// Passkey smart wallet. smart-account-kit 0.11.1, bundled with the
+// page (public/passkey-kit.js) and loaded on tap. The esm.sh
+// transform of the kit was broken on iPhone Safari, so no CDN.
+// The passkey never leaves the device. Deploy
 // goes through this site's relay, which only submits smart account
 // deploys. Classic signing stays the default above.
 // contextRuleIds is [0, 0] below: one default rule id per auth
@@ -2000,8 +2002,7 @@ async function pkKit() {
     throw new Error('passkeys need a secure page (https) and a browser ' +
       'with passkey support. Try this page on your phone in Chrome or Safari.');
   }
-  const mod = await import('https://esm.sh/smart-account-kit@0.11.1');
-  const store = await import('https://esm.sh/smart-account-kit@0.11.1/storage');
+  const mod = await import('/passkey-kit.js');
   pkKitInstance = new mod.SmartAccountKit({
     rpcUrl: 'https://soroban-testnet.stellar.org',
     networkPassphrase: TESTNET,
@@ -2010,7 +2011,7 @@ async function pkKit() {
     webauthnVerifierAddress:
       'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
     relayerUrl: location.origin + '/api/passkey/relay',
-    storage: new store.IndexedDBStorage(),
+    storage: new mod.IndexedDBStorage(),
     rpName: 'SnapSplit',
   });
   return pkKitInstance;

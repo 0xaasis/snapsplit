@@ -160,7 +160,8 @@ def deploy(acct):
         inner_fields.append((fn, open(ap, "rb").read(), fn, "text/plain"))
     inner, inner_ctype = multipart(inner_fields)
     routes = json.dumps({"version": 1, "include": ["/*"],
-                         "exclude": ["/snapsplit-demo-90s.mp4", "/og.png", "/qr.js"]})
+                         "exclude": ["/snapsplit-demo-90s.mp4", "/og.png", "/qr.js",
+                                  "/passkey-kit.js"]})
     fields = [("manifest", json.dumps(manifest), None, "application/json"),
               ("branch", "main", None, "text/plain"),
               ("_worker.bundle", inner, "_worker.bundle", inner_ctype),

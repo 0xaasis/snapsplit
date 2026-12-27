@@ -18,4 +18,5 @@ cp public/index.html dist-pages/index.html
 cp docs/snapsplit-demo-90s.mp4 dist-pages/snapsplit-demo-90s.mp4
 cp public/og.png dist-pages/og.png
 cp public/qr.js dist-pages/qr.js
+cp public/passkey-kit.js dist-pages/passkey-kit.js
 echo "built dist-pages/_worker.js"
