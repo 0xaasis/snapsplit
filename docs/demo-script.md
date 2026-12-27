@@ -2,7 +2,9 @@
 
 The shipped video (hosted at snapsplit.pages.dev/snapsplit-demo-90s.mp4,
 126s, 1920x1080, not in this repo) is a real screen recording of the
-live app and the Stellar explorer, with a spoken voiceover. The scene
+live app and the Stellar explorer, with a spoken voiceover and
+word by word captions burned in, synced to the voice. The caption
+file is `docs/snapsplit-demo-captions.ass`. The scene
 notes below describe what it shows and the proof behind each scene.
 
 ## Scene 1, the problem

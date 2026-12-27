@@ -1,0 +1,69 @@
+[Script Info]
+Title: SnapSplit demo captions, word by word
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Noto Sans,54,&H0000E5FF,&H00FFFFFF,&H00000000,&HA6000000,-1,0,0,0,100,100,0,0,3,14,0,2,170,170,44,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.83,0:00:03.48,Caption,,0,0,0,,{\kf48}Ever {\kf24}tried {\kf28}splitting {\kf36}concert {\kf46}tickets {\kf24}with {\kf54}friends?
+Dialogue: 0,0:00:03.81,0:00:05.66,Caption,,0,0,0,,{\kf8}One {\kf30}person {\kf34}fronts {\kf24}the {\kf22}cash {\kf34}and {\kf30}chases
+Dialogue: 0,0:00:05.69,0:00:07.50,Caption,,0,0,0,,{\kf42}everyone {\kf28}for {\kf24}weeks {\kf36}or {\kf16}the {\kf16}deal {\kf14}falls
+Dialogue: 0,0:00:07.53,0:00:08.34,Caption,,0,0,0,,{\kf76}apart.
+Dialogue: 0,0:00:08.79,0:00:10.76,Caption,,0,0,0,,{\kf68}That's SnapSplit: {\kf28}group {\kf36}checkout {\kf38}on {\kf22}Stellar
+Dialogue: 0,0:00:10.79,0:00:13.92,Caption,,0,0,0,,{\kf56}testnet {\kf24}where {\kf26}nobody {\kf44}pays {\kf30}unless {\kf52}everybody {\kf76}pays.
+Dialogue: 0,0:00:14.31,0:00:16.08,Caption,,0,0,0,,{\kf8}Each {\kf20}buyer {\kf38}signs {\kf24}their {\kf22}share {\kf24}inside {\kf44}one
+Dialogue: 0,0:00:16.11,0:00:17.14,Caption,,0,0,0,,{\kf24}atomic {\kf74}transaction.
+Dialogue: 0,0:00:17.77,0:00:19.38,Caption,,0,0,0,,{\kf8}All {\kf56}sign, {\kf8}the {\kf18}merchant {\kf32}gets {\kf28}paid {\kf10}in
+Dialogue: 0,0:00:19.41,0:00:19.94,Caption,,0,0,0,,{\kf48}full.
+Dialogue: 0,0:00:20.35,0:00:22.10,Caption,,0,0,0,,{\kf8}One {\kf54}misses, {\kf8}no {\kf22}buyer {\kf28}money {\kf56}moves.
+Dialogue: 0,0:00:22.35,0:00:23.80,Caption,,0,0,0,,{\kf24}No {\kf56}escrow, {\kf8}no {\kf52}custody.
+Dialogue: 0,0:00:24.33,0:00:27.48,Caption,,0,0,0,,{\kf38}Let's {\kf12}run {\kf12}it {\kf14}live {\kf26}on {\kf208}snapsplit.pages.dev.
+Dialogue: 0,0:00:27.57,0:00:29.68,Caption,,0,0,0,,{\kf12}The {\kf14}merchant {\kf46}creates {\kf38}four {\kf44}open {\kf26}spots {\kf26}at
+Dialogue: 0,0:00:29.71,0:00:32.86,Caption,,0,0,0,,{\kf26}10 {\kf116}testnet XLM {\kf48}each, {\kf10}no {\kf22}buyer {\kf58}addresses {\kf30}needed
+Dialogue: 0,0:00:32.89,0:00:33.68,Caption,,0,0,0,,{\kf26}up {\kf48}front.
+Dialogue: 0,0:00:33.71,0:00:35.52,Caption,,0,0,0,,{\kf26}Friends {\kf24}open {\kf22}the {\kf18}group {\kf46}link, {\kf22}claim {\kf18}their
+Dialogue: 0,0:00:35.55,0:00:37.40,Caption,,0,0,0,,{\kf58}spots, {\kf8}and {\kf20}once {\kf56}full, {\kf8}the {\kf16}deal {\kf16}locks
+Dialogue: 0,0:00:37.43,0:00:38.96,Caption,,0,0,0,,{\kf30}into {\kf28}one {\kf28}Stellar {\kf62}transaction.
+Dialogue: 0,0:00:39.55,0:00:42.22,Caption,,0,0,0,,{\kf48}The {\kf32}classic {\kf30}flow {\kf24}needs {\kf32}no {\kf28}smart {\kf68}contract.
+Dialogue: 0,0:00:42.47,0:00:44.90,Caption,,0,0,0,,{\kf36}Stellar's {\kf26}atomic {\kf50}transactions {\kf58}do {\kf14}the {\kf54}work.
+Dialogue: 0,0:00:45.17,0:00:46.52,Caption,,0,0,0,,{\kf8}Each {\kf22}buyer {\kf34}signs {\kf24}their {\kf48}share.
+Dialogue: 0,0:00:46.85,0:00:48.30,Caption,,0,0,0,,{\kf32}Signing {\kf30}isn't {\kf20}paying {\kf58}yet.
+Dialogue: 0,0:00:48.41,0:00:50.44,Caption,,0,0,0,,{\kf8}When {\kf10}the {\kf16}last {\kf42}signature {\kf76}lands, {\kf36}SnapSplit {\kf14}checks
+Dialogue: 0,0:00:50.47,0:00:52.88,Caption,,0,0,0,,{\kf38}every {\kf34}balance {\kf34}and {\kf28}settles {\kf30}in {\kf16}one {\kf56}shot.
+Dialogue: 0,0:00:52.99,0:00:55.22,Caption,,0,0,0,,{\kf92}Paid. And here's that {\kf16}live {\kf58}transaction {\kf52}confirmed
+Dialogue: 0,0:00:55.25,0:00:56.58,Caption,,0,0,0,,{\kf40}on {\kf88}stellar.expert.
+Dialogue: 0,0:00:56.89,0:00:58.50,Caption,,0,0,0,,{\kf66}Now, {\kf10}what {\kf10}if {\kf12}one {\kf28}friend {\kf24}comes {\kf8}up
+Dialogue: 0,0:00:58.53,0:00:59.08,Caption,,0,0,0,,{\kf50}short?
+Dialogue: 0,0:00:59.27,0:01:01.14,Caption,,0,0,0,,{\kf44}Here, {\kf8}a {\kf20}buyer {\kf28}owes {\kf22}more {\kf58}testnet XLM {\kf8}than
+Dialogue: 0,0:01:01.17,0:01:01.82,Caption,,0,0,0,,{\kf12}they {\kf48}hold.
+Dialogue: 0,0:01:02.09,0:01:04.14,Caption,,0,0,0,,{\kf48}SnapSplit {\kf38}catches {\kf22}it {\kf22}before {\kf70}submit.
+Dialogue: 0,0:01:04.35,0:01:06.32,Caption,,0,0,0,,{\kf66}Even pushed raw {\kf14}to {\kf64}testnet, {\kf16}Stellar {\kf32}rejects
+Dialogue: 0,0:01:06.35,0:01:09.34,Caption,,0,0,0,,{\kf24}the {\kf18}whole {\kf52}transaction {\kf54}with {\kf146}op_underfunded.
+Dialogue: 0,0:01:09.47,0:01:10.86,Caption,,0,0,0,,{\kf52}Nobody's {\kf18}balance {\kf64}moves.
+Dialogue: 0,0:01:11.17,0:01:15.46,Caption,,0,0,0,,{\kf48}There's {\kf18}more {\kf28}wired {\kf26}in {\kf12}on {\kf80}testnet, {\kf212}SEP-7 phone QR signing,
+Dialogue: 0,0:01:15.49,0:01:16.34,Caption,,0,0,0,,{\kf80}USDC,
+Dialogue: 0,0:01:16.57,0:01:18.70,Caption,,0,0,0,,{\kf8}and {\kf18}path {\kf36}payments {\kf32}where {\kf18}buyers {\kf52}pay {\kf50}XLM
+Dialogue: 0,0:01:18.73,0:01:20.98,Caption,,0,0,0,,{\kf18}and {\kf12}the {\kf22}merchant {\kf38}gets {\kf20}exact {\kf110}USDC.
+Dialogue: 0,0:01:21.35,0:01:24.24,Caption,,0,0,0,,{\kf56}SnapSplit {\kf28}also {\kf48}includes {\kf22}an {\kf28}optional {\kf46}second {\kf56}Soroban
+Dialogue: 0,0:01:24.27,0:01:25.98,Caption,,0,0,0,,{\kf26}mode {\kf26}for {\kf26}smart {\kf26}wallet {\kf62}buyers.
+Dialogue: 0,0:01:26.49,0:01:28.86,Caption,,0,0,0,,{\kf42}Here's {\kf8}a {\kf70}test passkey {\kf26}wallet {\kf38}running {\kf28}live {\kf20}on
+Dialogue: 0,0:01:28.89,0:01:30.66,Caption,,0,0,0,,{\kf28}Stellar {\kf88}testnet, {\kf8}no {\kf48}seed phrase.
+Dialogue: 0,0:01:30.69,0:01:33.50,Caption,,0,0,0,,{\kf70}It {\kf44}deploys {\kf8}a {\kf20}fresh {\kf50}C-address {\kf28}smart {\kf56}wallet,
+Dialogue: 0,0:01:33.53,0:01:35.56,Caption,,0,0,0,,{\kf22}signs {\kf22}with {\kf10}the {\kf98}test passkey, {\kf8}and {\kf32}settles {\kf10}a
+Dialogue: 0,0:01:35.59,0:01:37.82,Caption,,0,0,0,,{\kf18}group {\kf28}deal {\kf30}on {\kf56}chain, {\kf24}confirmed {\kf42}right {\kf20}here
+Dialogue: 0,0:01:37.85,0:01:39.02,Caption,,0,0,0,,{\kf28}on {\kf22}Stellar {\kf62}Expert.
+Dialogue: 0,0:01:39.59,0:01:41.60,Caption,,0,0,0,,{\kf20}An {\kf22}AI {\kf46}agent {\kf22}can {\kf22}run {\kf30}checkout {\kf34}over
+Dialogue: 0,0:01:41.63,0:01:45.08,Caption,,0,0,0,,{\kf194}HTTP 402, {\kf8}and {\kf10}the {\kf30}relayer {\kf36}covers {\kf30}network {\kf36}fees,
+Dialogue: 0,0:01:45.11,0:01:47.06,Caption,,0,0,0,,{\kf32}so {\kf26}buyers {\kf38}pay {\kf24}just {\kf18}their {\kf52}share.
+Dialogue: 0,0:01:47.35,0:01:49.64,Caption,,0,0,0,,{\kf8}All {\kf28}52 {\kf50}attack {\kf42}tests {\kf26}pass {\kf30}with {\kf42}npm
+Dialogue: 0,0:01:49.67,0:01:51.70,Caption,,0,0,0,,{\kf20}test {\kf40}with {\kf28}every {\kf54}testnet {\kf26}hash {\kf28}in {\kf8}the
+Dialogue: 0,0:01:51.73,0:01:52.90,Caption,,0,0,0,,{\kf52}README proof {\kf60}table.
+Dialogue: 0,0:01:53.45,0:01:56.84,Caption,,0,0,0,,{\kf18}Try {\kf16}the {\kf20}live {\kf48}testnet {\kf28}demo {\kf28}at {\kf176}snapsplit.pages.dev,
+Dialogue: 0,0:01:56.87,0:02:04.10,Caption,,0,0,0,,{\kf44}or {\kf18}check {\kf18}the {\kf24}code {\kf16}at {\kf598}github.com/0xaasis/snapsplit

@@ -17,10 +17,12 @@ Hosted demo, Stellar testnet only:
 [snapsplit.pages.dev](https://snapsplit.pages.dev)
 
 Two minute demo video, real screen recording of the current UI,
-success and refused scenes, explorer proof on screen:
+success and refused scenes, explorer proof on screen, spoken
+voiceover with word by word captions burned in:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
 The video is hosted with the demo, it is not in this repo. Its
-script is in `docs/demo-script.md` and the record of the proof run
+script is in `docs/demo-script.md`, the caption file is
+`docs/snapsplit-demo-captions.ass`, and the record of the proof run
 behind it is in `docs/demo-video-result.json`.
 
 The hosted version keeps no database. The whole deal state travels
