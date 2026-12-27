@@ -2001,6 +2001,7 @@ async function pkKit() {
       'with passkey support. Try this page on your phone in Chrome or Safari.');
   }
   const mod = await import('https://esm.sh/smart-account-kit@0.11.1');
+  const store = await import('https://esm.sh/smart-account-kit@0.11.1/storage');
   pkKitInstance = new mod.SmartAccountKit({
     rpcUrl: 'https://soroban-testnet.stellar.org',
     networkPassphrase: TESTNET,
@@ -2009,7 +2010,7 @@ async function pkKit() {
     webauthnVerifierAddress:
       'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
     relayerUrl: location.origin + '/api/passkey/relay',
-    storage: new mod.IndexedDBStorage(),
+    storage: new store.IndexedDBStorage(),
     rpName: 'SnapSplit',
   });
   return pkKitInstance;
