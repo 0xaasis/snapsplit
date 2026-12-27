@@ -15,8 +15,11 @@ cp dist-bundle/worker.js dist-pages/_worker.js
 # worker. It has to ship inside the bundle, not as a static asset.
 for f in dist-bundle/*.html; do cp "$f" dist-pages/; done
 cp public/index.html dist-pages/index.html
-cp docs/snapsplit-demo-90s.mp4 dist-pages/snapsplit-demo-90s.mp4
-cp public/og.png dist-pages/og.png
+# The video and og.png are binary files hosted with the demo. They are
+# not in the public repo, so a fresh clone has neither. Copy them when
+# present, warn and carry on when they are not.
+cp docs/snapsplit-demo-90s.mp4 dist-pages/snapsplit-demo-90s.mp4 2>/dev/null || echo "note: docs/snapsplit-demo-90s.mp4 not in this checkout, skipping (hosted with the demo)"
+cp public/og.png dist-pages/og.png 2>/dev/null || echo "note: public/og.png not in this checkout, skipping (hosted with the demo)"
 cp public/qr.js dist-pages/qr.js
 cp public/passkey-kit.js dist-pages/passkey-kit.js
 echo "built dist-pages/_worker.js"

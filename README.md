@@ -23,12 +23,21 @@ Two minute demo video, real screen recording of the current UI,
 success and refused scenes, explorer proof on screen, spoken
 voiceover with word by word captions burned in:
 [snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4)
-The video is hosted with the demo (binary files are not in the public repo)
-at `docs/snapsplit-demo-90s.mp4` (the 90s in the filename is old, the
-video runs about two minutes, 126.2 seconds). Its
+The video is hosted with the demo only. It is not in the public
+repo (binary files are not pushed there), so a fresh clone has no
+`docs/snapsplit-demo-90s.mp4`. The 90s in the filename is old, the
+video runs about two minutes, 126.2 seconds. Its
 script is in `docs/demo-script.md`, the caption file is
 `docs/snapsplit-demo-captions.ass`, and the record of the proof run
 behind it is in `docs/demo-video-result.json`.
+
+The hosted demo is a direct upload to Cloudflare Pages
+(`./build-worker.sh` then `python3 deploy-pages.py`). The Pages
+project has no git source connected and no build command, so a git
+push never deploys anything and cannot replace the live worker
+with a static-only bundle. Do not connect the repo to Pages: the
+bundle needs the build step and the hosted video and og.png, which
+are not in the public repo.
 
 The hosted version keeps no database. The whole deal state travels
 inside the group link itself, encrypted with a server secret, so the
@@ -319,7 +328,7 @@ buyers can pay XLM while the merchant receives exact USDC, balance
 and trustline pre-flight with fix-it instructions before submit,
 deals that persist across restarts on the local server (the hosted
 demo is stateless, state travels in the link), fee escalation without
-re-signing, and 52 gate tests against the real API.
+re-signing, and 53 gate tests against the real API.
 
 On Stellar itself, the existing split projects mostly take the
 escrow road. [StellarSplit's contracts](https://github.com/jerrymusaga/split-contracts)
@@ -373,14 +382,23 @@ npm run check   # syntax check the shipped JS scripts, no network
 npm test        # gate tests against live testnet
 ```
 
-52 gate tests against the real API on testnet, fresh accounts
+There is no CI badge and no workflow in the public repo yet: the
+push integration used for this repo cannot write
+`.github/workflows/` files (GitHub returns 403 for that path), so
+`npm run check` is the exact command a workflow would run, kept
+green locally before every push. The gate tests need live testnet
+and belong in a terminal, not in CI where a network hiccup could
+turn a badge red during judging.
+
+53 gate tests against the real API on testnet, fresh accounts
 each run, results in `test-results.json`. Last run 27 Dec 2026:
-52 pass, 0 fail. Covered: tampered amount/destination/extra op,
+53 pass, 0 fail. Covered: tampered amount/destination/extra op,
 foreign signature, duplicate signature idempotence, wrong wallet,
 crafted hint with garbage signature, mainnet signature, replay into
 another deal, 1 MB junk, buyer cap and amount validation, fake USDC
 issuer and asset allowlist, sign-then-spend, missing trustline,
-expiry, cancel, double submit and fee-bump copy, coordinator drain
+expiry, cancel, double submit and fee-bump copy, Soroban subset
+attack with full-group entries, coordinator drain
 isolation, token guessing, creation flood, secret scan, Horizon
 timeout retry, final-state overwrite attempts, type junk that must
 be a clean 400, rate limits on every action, restart persistence,
@@ -395,7 +413,10 @@ lock, the last signature surviving a settlement outage, and fee
 escalation on tx_insufficient_fee with the inner deal unchanged, and
 the x402-style agent deal: 402 with per-buyer accepts, wrong-wallet
 approval refused, accepts shrinking after the first approval, last
-approval settling with a PAYMENT-RESPONSE receipt.
+approval settling with a PAYMENT-RESPONSE receipt, and the Soroban
+group bind: a subset call carrying full-group signed entries fails
+on chain, nothing moves, the deal_id survives, and the full group
+then settles with the same signatures.
 
 ## Known limits
 
@@ -519,18 +540,23 @@ kind of deal, using a Soroban contract.
 2. The coordinator builds one `settle` call and simulates it. Simulation
    returns one authorization entry per buyer.
 3. Each buyer checks their entry (deal, merchant, token, their own amount,
-   expiry) and signs only that entry with their wallet's `signAuthEntry`.
+   the group hash, buyer count, total, expiry) and signs only that entry
+   with their wallet's `signAuthEntry`.
 4. The coordinator puts the signed entries in the transaction and submits it.
 5. The contract checks the deal, then for each buyer calls
-   `require_auth_for_args(deal_id, merchant, token, amount, expires_ledger)`
-   and `token.transfer(buyer, merchant, amount)`. Money goes straight from
-   each buyer to the merchant. The contract never holds funds.
+   `require_auth_for_args(deal_id, merchant, token, amount, group_hash,
+   buyer_count, total, expires_ledger)` and
+   `token.transfer(buyer, merchant, amount)`. The group hash is computed
+   by the contract from every (buyer, amount) pair in the call, so a
+   relayer cannot settle a subset of the group, swap a buyer, or change
+   another buyer's share with full-group signatures. Money goes straight
+   from each buyer to the merchant. The contract never holds funds.
 6. If any buyer did not sign, is short on balance, the deal expired, or the
    `deal_id` was already settled, the whole call reverts and no buyer
    share moves. The coordinator still pays the network fee for a
    submitted failed call.
 
-The contract rejects: mismatched list lengths, 0 or more than 19 buyers,
+The contract rejects: mismatched list lengths, fewer than 2 or more than 19 buyers,
 zero or negative amounts, duplicate buyers, expired deals, and replayed
 `deal_id`s. A settled `deal_id` is stored for about 30 days, far longer
 than any deal's expiry window.
@@ -542,24 +568,37 @@ Client helper: `lib/sorobanSettle.js` (@stellar/stellar-sdk 17.5.0, CommonJS).
 
 ```
 cd contracts/snapsplit-settle
-cargo test                 # 14 tests
+cargo test                 # 17 tests
 stellar contract build     # writes target/wasm32v1-none/release/snapsplit_settle.wasm
 ```
 
 Needs Rust 1.91 or newer and the `wasm32v1-none` target. Built with
 stellar CLI 30.1.0. Wasm sha256:
-`23e3555590559ee0f4e9ad27901d93c5086785ca8382ad4fa6fd12fc833ad3ea`.
+`0193aec53e76e3b19872042f6bbd00ff9cbc3ed9750f03795b6ee74b4e6a8690`.
 
 ### Testnet proof
 
 | What | ID / hash |
 | --- | --- |
-| Contract ID | [`CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC`](https://stellar.expert/explorer/testnet/contract/CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC) |
-| Wasm upload | [`2f2d31fb…d35d07e`](https://stellar.expert/explorer/testnet/tx/2f2d31fb93dfd8a5d8b07b29f6587c2a7e175a07195f1437681e10302d35d07e) |
-| Deploy | [`ea0fde76…778353b3`](https://stellar.expert/explorer/testnet/tx/ea0fde7669b7d9d31a23b10ea4bcc33401425ab19a0d02bafc96259a778353b3) |
-| Settle, 3 buyers, success | [`52279566…c11b646f`](https://stellar.expert/explorer/testnet/tx/5227956667b52a534337fc0477142d60d8a8ef30b6789572f25e60a5c11b646f) |
-| Settle, buyer 3 short, failed, nobody paid | [`41c44da9…337a9e`](https://stellar.expert/explorer/testnet/tx/41c44da9be7eb629a6753c2e1d9eaa72d0bd53e96fcd5c5b093603339b337a9e) |
+| Contract ID | [`CA2VF2XASFPHLOZXEIJTLN3PD4I2BR453AHB2H26QRFYKWESGYFI7NPI`](https://stellar.expert/explorer/testnet/contract/CA2VF2XASFPHLOZXEIJTLN3PD4I2BR453AHB2H26QRFYKWESGYFI7NPI) |
+| Settle on current contract, 2 buyers 3 + 4 XLM, merchant 10000 to 10007 | [`ad305448…999df`](https://stellar.expert/explorer/testnet/tx/ad305448b39fd0959ccf8aba99d70f6e39e129db2704ca9dfd8d07ab167999df) |
+| Wasm upload, current contract | [`fae8f40b…a0017f`](https://stellar.expert/explorer/testnet/tx/fae8f40b06e1bbc7bb7088d21c4d58fe66ccadeed77ec6fca5ea19516ae0017f) |
+| Deploy, current contract | [`4d0570ca…44d8b`](https://stellar.expert/explorer/testnet/tx/4d0570ca6bf25f98724de6956ce64b76c266207da1ba792b5ca2fe0818244d8b) |
+| Subset attack, 2 of 3 buyers with full-group entries, failed on chain, no balance moved, deal_id not burned | [`e1895072…67b0c`](https://stellar.expert/explorer/testnet/tx/e18950724d867ca748e27a28f31a09f45823d97e7aa6e9e05811d32700467b0c) |
+| Full group settle after the subset attack, same deal_id and signatures, 1 + 2 + 3 XLM, merchant 10000 to 10006 | [`1d98ba8f…c49f01`](https://stellar.expert/explorer/testnet/tx/1d98ba8ff65dd82fc4c2a577e5508888551ba6c3b5ab80e26f12d93088c49f01) |
+| Wasm upload, previous contract | [`2f2d31fb…d35d07e`](https://stellar.expert/explorer/testnet/tx/2f2d31fb93dfd8a5d8b07b29f6587c2a7e175a07195f1437681e10302d35d07e) |
+| Deploy, previous contract | [`ea0fde76…778353b3`](https://stellar.expert/explorer/testnet/tx/ea0fde7669b7d9d31a23b10ea4bcc33401425ab19a0d02bafc96259a778353b3) |
+| Settle, 3 buyers, success, previous contract | [`52279566…c11b646f`](https://stellar.expert/explorer/testnet/tx/5227956667b52a534337fc0477142d60d8a8ef30b6789572f25e60a5c11b646f) |
+| Settle, buyer 3 short, failed, nobody paid, previous contract | [`41c44da9…337a9e`](https://stellar.expert/explorer/testnet/tx/41c44da9be7eb629a6753c2e1d9eaa72d0bd53e96fcd5c5b093603339b337a9e) |
 
+- The current contract above superseded the previous one
+  (`CCABEA65BCMIM45OVZM2QYSBLQQPE6FMLKNVCGFHSE4Y2B6WHE44JIUC`) on 27 Dec 2026, after an audit found the old auth
+  args bound only each buyer's own amount, so a relayer could
+  have settled a subset of a group. The success and failure
+  proofs below ran on that previous contract. The current
+  contract binds the full group hash, buyer count and total
+  into every buyer's auth, rejects fewer than 2 buyers, and
+  the settle row above ran on it.
 - Success deal_id `16924afc5622013c301a5f9d9661e076cc29ce7ee57446ef38041c1e1e527a5e`.
   Buyers paid 10, 20 and 30 XLM through the native XLM token contract.
   Balances: buyers 10000 -> 9990, 9980, 9970. Merchant 10000 -> 10060.
@@ -576,6 +615,16 @@ stellar CLI 30.1.0. Wasm sha256:
 
 ### Known limits
 
+- Classic and Soroban are two separate ways to pay the same group
+  and they are not linked on chain. Signing both can pay the
+  merchant twice, so pick one mode per deal. The page warns about
+  this and blocks mixing on the same page (classic signatures block
+  Soroban prepare, collected Soroban entries block classic signing),
+  and preparing from a classic deal derives the Soroban `deal_id`
+  from the classic deal id, so Soroban mode can settle that deal at
+  most once however often it is re-prepared. Copies of the link on
+  other devices are not seen by that page guard, so the warning is
+  the real protection there. Known limit, stated plainly.
 - Wallet signing is tested with the real Varial extension (5.54.0),
   27 Dec 2026. Buyer 1 connected and confirmed the auth-entry popup
   buyer 2 signed with a local key,
