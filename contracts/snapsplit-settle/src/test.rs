@@ -32,6 +32,30 @@ fn deal(env: &Env, byte: u8) -> BytesN<32> {
     BytesN::from_array(env, &[byte; 32])
 }
 
+// The 8 auth args a buyer signs: deal, merchant, token, own amount,
+// full-group hash, buyer count, total, expiry.
+fn auth_args(
+    s: &Setup,
+    id: &BytesN<32>,
+    buyers: &Vec<Address>,
+    amounts: &Vec<i128>,
+    amount: i128,
+    expires: u32,
+) -> soroban_sdk::Vec<soroban_sdk::Val> {
+    let total: i128 = amounts.iter().sum();
+    (
+        id.clone(),
+        s.merchant.clone(),
+        s.token.address.clone(),
+        amount,
+        compute_group_hash(&s.env, buyers, amounts),
+        buyers.len(),
+        total,
+        expires,
+    )
+        .into_val(&s.env)
+}
+
 fn balances(s: &Setup, buyers: &Vec<Address>) -> std::vec::Vec<i128> {
     let mut out = std::vec::Vec::new();
     for b in buyers.iter() {
@@ -108,14 +132,7 @@ fn recorded_auths_match_expected_args() {
                 function: AuthorizedFunction::Contract((
                     s.contract.address.clone(),
                     symbol_short!("settle"),
-                    (
-                        id.clone(),
-                        s.merchant.clone(),
-                        s.token.address.clone(),
-                        amount,
-                        expires,
-                    )
-                        .into_val(&s.env),
+                    auth_args(&s, &id, &buyers, &amounts, amount, expires),
                 )),
                 sub_invocations: std::vec![AuthorizedInvocation {
                     function: AuthorizedFunction::Contract((
@@ -195,9 +212,7 @@ fn one_of_three_buyers_missing_auth_fails() {
     let expires = 1_000_u32;
     let before = balances(&s, &buyers);
 
-    let args_for = |amount: i128| {
-        (id.clone(), s.merchant.clone(), s.token.address.clone(), amount, expires).into_val(&s.env)
-    };
+    let args_for = |amount: i128| auth_args(&s, &id, &buyers, &amounts, amount, expires);
     let transfer_args = |b: &Address, amount: i128| (b.clone(), s.merchant.clone(), amount).into_val(&s.env);
     s.env.mock_auths(&[
         MockAuth {
@@ -242,26 +257,88 @@ fn auth_for_different_amount_fails() {
     let s = setup();
     s.env.mock_all_auths();
     let b0 = Address::generate(&s.env);
-    s.token_admin.mint(&b0, &1_000);
-    let buyers = vec![&s.env, b0.clone()];
-    let amounts = vec![&s.env, 500_i128];
+    let b1 = Address::generate(&s.env);
+    for b in [&b0, &b1] {
+        s.token_admin.mint(b, &1_000);
+    }
+    let buyers = vec![&s.env, b0.clone(), b1.clone()];
+    let amounts = vec![&s.env, 500_i128, 200];
     let id = deal(&s.env, 6);
     let before = balances(&s, &buyers);
 
-    // Buyer signed for 100, but the call asks for 500.
+    // Buyer 0 signed for 100 in a [100, 200] group, but the call asks
+    // for 500 from them in a [500, 200] group.
+    let signed_amounts = vec![&s.env, 100_i128, 200];
     s.env.mock_auths(&[MockAuth {
         address: &b0,
         invoke: &MockAuthInvoke {
             contract: &s.contract.address,
             fn_name: "settle",
-            args: (id.clone(), s.merchant.clone(), s.token.address.clone(), 100_i128, 1_000_u32)
-                .into_val(&s.env),
+            args: auth_args(&s, &id, &buyers, &signed_amounts, 100, 1_000),
             sub_invokes: &[],
         },
     }]);
     let res = s.contract.try_settle(&id, &s.merchant, &s.token.address, &buyers, &amounts, &1_000);
     assert!(res.is_err());
     assert_eq!(balances(&s, &buyers), before);
+}
+
+#[test]
+fn subset_or_changed_group_auth_fails() {
+    use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
+    let s = setup();
+    s.env.mock_all_auths();
+    let b0 = Address::generate(&s.env);
+    let b1 = Address::generate(&s.env);
+    let b2 = Address::generate(&s.env);
+    for b in [&b0, &b1, &b2] {
+        s.token_admin.mint(b, &1_000);
+    }
+    let id = deal(&s.env, 18);
+    let expires = 1_000_u32;
+    // Both buyers signed the full group [b0, b1] paying [100, 200].
+    let signed_buyers = vec![&s.env, b0.clone(), b1.clone()];
+    let signed_amounts = vec![&s.env, 100_i128, 200];
+    let signed_a0 = auth_args(&s, &id, &signed_buyers, &signed_amounts, 100, expires);
+    let signed_inv0 = MockAuthInvoke {
+        contract: &s.contract.address,
+        fn_name: "settle",
+        args: signed_a0,
+        sub_invokes: &[],
+    };
+    let before = balances(&s, &signed_buyers);
+
+    // A relayer cannot take buyer 0 alone: one buyer is rejected.
+    s.env.mock_auths(&[MockAuth { address: &b0, invoke: &signed_inv0 }]);
+    let solo_buyers = vec![&s.env, b0.clone()];
+    let solo_amounts = vec![&s.env, 100_i128];
+    let res = s.contract.try_settle(
+        &id, &s.merchant, &s.token.address, &solo_buyers, &solo_amounts, &expires,
+    );
+    assert_eq!(res, Err(Ok(Error::InvalidBuyerCount)));
+
+    // Nor swap buyer 1 for buyer 2, even if buyer 2 signs the new list:
+    // buyer 0 only approved the original group.
+    let swapped_buyers = vec![&s.env, b0.clone(), b2.clone()];
+    let swapped_amounts = vec![&s.env, 100_i128, 200];
+    let swapped_a2 = auth_args(&s, &id, &swapped_buyers, &swapped_amounts, 200, expires);
+    let swapped_inv2 = MockAuthInvoke {
+        contract: &s.contract.address,
+        fn_name: "settle",
+        args: swapped_a2,
+        sub_invokes: &[],
+    };
+    s.env.mock_auths(&[
+        MockAuth { address: &b0, invoke: &signed_inv0 },
+        MockAuth { address: &b2, invoke: &swapped_inv2 },
+    ]);
+    let res = s.contract.try_settle(
+        &id, &s.merchant, &s.token.address, &swapped_buyers, &swapped_amounts, &expires,
+    );
+    assert!(res.is_err());
+    assert_eq!(balances(&s, &signed_buyers), before);
+    assert_eq!(s.token.balance(&b2), 1_000);
+    assert!(!s.contract.is_settled(&id));
 }
 
 #[test]
@@ -294,9 +371,11 @@ fn expired_deal_fails() {
     let s = setup();
     s.env.mock_all_auths();
     s.env.ledger().with_mut(|l| l.sequence_number = 500);
-    let buyers = vec![&s.env, Address::generate(&s.env)];
-    s.token_admin.mint(&buyers.get_unchecked(0), &1_000);
-    let amounts = vec![&s.env, 100_i128];
+    let buyers = vec![&s.env, Address::generate(&s.env), Address::generate(&s.env)];
+    for b in buyers.iter() {
+        s.token_admin.mint(&b, &1_000);
+    }
+    let amounts = vec![&s.env, 100_i128, 100];
     let id = deal(&s.env, 9);
     let before = balances(&s, &buyers);
 
@@ -386,13 +465,99 @@ fn zero_and_negative_amounts_fail() {
 }
 
 #[test]
-fn single_buyer_works() {
+fn single_buyer_fails() {
     let s = setup();
     s.env.mock_all_auths();
     let buyers = vec![&s.env, Address::generate(&s.env)];
     s.token_admin.mint(&buyers.get_unchecked(0), &1_000);
     let amounts = vec![&s.env, 42_i128];
     let id = deal(&s.env, 17);
-    assert_eq!(s.contract.settle(&id, &s.merchant, &s.token.address, &buyers, &amounts, &1_000), 42);
-    assert_eq!(s.token.balance(&s.merchant), 42);
+    // Group checkout means at least 2 buyers. One buyer alone must
+    // never settle, so a relayer cannot take a single share.
+    let res = s.contract.try_settle(&id, &s.merchant, &s.token.address, &buyers, &amounts, &1_000);
+    assert_eq!(res, Err(Ok(Error::InvalidBuyerCount)));
+    assert_eq!(s.token.balance(&s.merchant), 0);
+}
+
+#[test]
+fn subset_call_with_full_group_signatures_fails_and_deal_survives() {
+    use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
+    let s = setup();
+    s.env.mock_all_auths();
+    let b0 = Address::generate(&s.env);
+    let b1 = Address::generate(&s.env);
+    let b2 = Address::generate(&s.env);
+    for b in [&b0, &b1, &b2] {
+        s.token_admin.mint(b, &1_000);
+    }
+    let buyers = vec![&s.env, b0.clone(), b1.clone(), b2.clone()];
+    let amounts = vec![&s.env, 100_i128, 200, 300];
+    let id = deal(&s.env, 18);
+    let expires = 1_000_u32;
+    let before = balances(&s, &buyers);
+
+    // All three sign for the FULL group (hash of 3 pairs, count 3, total 600).
+    let a0 = auth_args(&s, &id, &buyers, &amounts, 100, expires);
+    let a1 = auth_args(&s, &id, &buyers, &amounts, 200, expires);
+    let a2 = auth_args(&s, &id, &buyers, &amounts, 300, expires);
+    let t0 = (b0.clone(), s.merchant.clone(), 100_i128).into_val(&s.env);
+    let t1 = (b1.clone(), s.merchant.clone(), 200_i128).into_val(&s.env);
+    let t2 = (b2.clone(), s.merchant.clone(), 300_i128).into_val(&s.env);
+    let sub0 = [MockAuthInvoke { contract: &s.token.address, fn_name: "transfer", args: t0, sub_invokes: &[] }];
+    let sub1 = [MockAuthInvoke { contract: &s.token.address, fn_name: "transfer", args: t1, sub_invokes: &[] }];
+    let sub2 = [MockAuthInvoke { contract: &s.token.address, fn_name: "transfer", args: t2, sub_invokes: &[] }];
+    let inv0 = MockAuthInvoke { contract: &s.contract.address, fn_name: "settle", args: a0, sub_invokes: &sub0 };
+    let inv1 = MockAuthInvoke { contract: &s.contract.address, fn_name: "settle", args: a1, sub_invokes: &sub1 };
+    let inv2 = MockAuthInvoke { contract: &s.contract.address, fn_name: "settle", args: a2, sub_invokes: &sub2 };
+    s.env.mock_auths(&[
+        MockAuth { address: &b0, invoke: &inv0 },
+        MockAuth { address: &b1, invoke: &inv1 },
+        MockAuth { address: &b2, invoke: &inv2 },
+    ]);
+
+    // Attack: settle only b0+b1 with their full-group signatures. The
+    // subset call computes a different group hash, count 2, total 300,
+    // so require_auth must refuse. No balance moves,
+    // deal_id not burned.
+    let subset_buyers = vec![&s.env, b0.clone(), b1.clone()];
+    let subset_amounts = vec![&s.env, 100_i128, 200];
+    let res = s.contract.try_settle(
+        &id, &s.merchant, &s.token.address, &subset_buyers, &subset_amounts, &expires);
+    assert!(res.is_err());
+    assert_eq!(balances(&s, &buyers), before);
+    assert!(!s.contract.is_settled(&id));
+
+    // Single-buyer subset is refused the same way.
+    let one_buyer = vec![&s.env, b0.clone()];
+    let one_amount = vec![&s.env, 100_i128];
+    let res = s.contract.try_settle(
+        &id, &s.merchant, &s.token.address, &one_buyer, &one_amount, &expires);
+    assert!(res.is_err());
+    assert_eq!(balances(&s, &buyers), before);
+    assert!(!s.contract.is_settled(&id));
+
+    // The real full-group call still settles with the same signatures.
+    let total = s.contract.settle(&id, &s.merchant, &s.token.address, &buyers, &amounts, &expires);
+    assert_eq!(total, 600);
+    assert_eq!(s.token.balance(&s.merchant), 600);
+    assert!(s.contract.is_settled(&id));
+}
+
+
+#[test]
+fn group_hash_binds_every_buyer_and_amount() {
+    let s = setup();
+    let b0 = Address::generate(&s.env);
+    let b1 = Address::generate(&s.env);
+    let buyers = vec![&s.env, b0.clone(), b1.clone()];
+    let amounts = vec![&s.env, 100_i128, 200];
+    let h = s.contract.group_hash(&buyers, &amounts);
+    assert_eq!(h, s.contract.group_hash(&buyers, &amounts));
+    assert_ne!(h, s.contract.group_hash(
+        &vec![&s.env, b0.clone()], &vec![&s.env, 100_i128]));
+    assert_ne!(h, s.contract.group_hash(
+        &buyers, &vec![&s.env, 100_i128, 201]));
+    assert_ne!(h, s.contract.group_hash(
+        &vec![&s.env, b1.clone(), b0.clone()],
+        &vec![&s.env, 200_i128, 100]));
 }

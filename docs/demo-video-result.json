@@ -7,7 +7,7 @@
   "success_tx": "3b2acce981910d015fd01f8ce55c9544ddc1b04a5af55036bd3a32848bf17a02",
   "success_explorer": "https://stellar.expert/explorer/testnet/tx/3b2acce981910d015fd01f8ce55c9544ddc1b04a5af55036bd3a32848bf17a02",
   "merchant_xlm_before": "10000.0000000",
-  "merchant_xlm_after": "10030.0000000",
+  "merchant_xlm_after": "10040.0000000",
   "blocked_status": "blocked",
   "blocked_reason": "Buyer 3 (GBXOVG...O3GX) does not have enough XLM yet. They need 9995 XLM available on top of the small account reserve. Top up that wallet, then check again.",
   "fail_tx": "9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d",
@@ -58,15 +58,14 @@
   "audio_max_volume_db": -0.8,
   "audio_check": "ffmpeg volumedetect on docs/snapsplit-demo-90s.mp4",
   "scenes": [
-    "problem",
-    "one link open spots",
-    "signing is not paying",
-    "settles one transaction",
-    "refuses all or nothing",
-    "USDC path payments SEP-7 phone signing",
-    "Soroban second mode",
-    "smart wallet buyer, test passkey in the video",
-    "classic flow needs no contract, 52 tests"
+    "problem: concert tickets, nobody pays unless everybody pays",
+    "live deal: four open spots at 10 testnet XLM, group link, deal locks",
+    "classic flow needs no smart contract, signing is not paying, settles in one shot, explorer proof",
+    "refusal: buyer short, caught before submit, raw push rejected op_underfunded, balances unchanged",
+    "SEP-7 phone QR signing, USDC, path payments exact USDC",
+    "Soroban second mode, test passkey smart wallet settles a group deal, explorer proof",
+    "AI agent checkout over HTTP 402, relayer covers network fees",
+    "52 gate tests, live demo and repo close"
   ],
   "soroban_smart_wallet_tx": "b7b02bfb17c7e896a484d86f0600749ed8a2d221d404dc6b743c8c4699ded70",
   "soroban_smart_wallet": "CAB634LCQX7YUD4N366YBQWXZX4YSIE42OPZOIMRL5UHC3HTDFJGPXVM",
@@ -78,6 +77,7 @@
   "video_resolution": "1920x1080 (1080p, 16:9)",
   "captions": "word by word captions burned in, synced to the voiceover; caption file docs/snapsplit-demo-captions.ass",
   "video_hosted": "https://snapsplit.pages.dev/snapsplit-demo-90s.mp4",
-  "video_note": "126.2 seconds, about two minutes; the 90s in the filename is old and the link is unchanged. Hosted with the demo; binary files are not in the public repo.",
-  "provenance": "Hashes in this file come from separate runs on the dates in README (NPT): demo scenes 25 Dec, fee-bump and SEP-7 26 Dec, smart wallet and real phone passkey 27 Dec. Not one single run."
+  "video_note": "126.2 seconds, about two minutes; the 90s in the filename is old and the link is unchanged. Hosted with the demo at snapsplit.pages.dev/snapsplit-demo-90s.mp4; the mp4 is not in the public repo (binary files are not pushed there), so a fresh clone has no docs/snapsplit-demo-90s.mp4.",
+  "provenance": "Hashes in this file come from separate runs on the dates in README (NPT): demo scenes 25 Dec, fee-bump and SEP-7 26 Dec, smart wallet and real phone passkey 27 Dec. Not one single run.",
+  "success_note": "4 buyers x 10 XLM in one transaction, merchant 10000 to 10040, verified on Horizon"
 }

@@ -1,88 +1,95 @@
 # Demo video script
 
-The shipped video (hosted at snapsplit.pages.dev/snapsplit-demo-90s.mp4,
-about two minutes, 126.2s, 1920x1080, hosted with the demo at
-docs/snapsplit-demo-90s.mp4, the 90s in the filename is old) is a real screen recording of the
-live app and the Stellar explorer, with a spoken voiceover and
-word by word captions burned in, synced to the voice. The caption
-file is `docs/snapsplit-demo-captions.ass`. The scene
-notes below describe what it shows and the proof behind each scene.
+The shipped video is hosted with the demo at
+[snapsplit.pages.dev/snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4).
+It is not in the public repo: binary files are not pushed there, so a
+fresh clone has no `docs/snapsplit-demo-90s.mp4`. The 90s in the
+filename is old. The video runs about two minutes, 126.2 seconds,
+1920x1080. It is a real screen recording of the live app and the
+Stellar explorer, with a spoken voiceover and word by word captions
+burned in, synced to the voice. The caption file is in the repo at
+`docs/snapsplit-demo-captions.ass`, and the record behind the video
+is `docs/demo-video-result.json`. The lines below are the actual
+voiceover, taken from that caption file.
 
-## Scene 1, the problem
+## Opening, the problem
 
-"This is SnapSplit. A group pays a merchant together, and nobody pays
-unless everybody pays."
+"Ever tried splitting concert tickets with friends? One person
+fronts the cash and chases everyone for weeks or the deal falls
+apart. That's SnapSplit: group checkout on Stellar testnet where
+nobody pays unless everybody pays. Each buyer signs their share
+inside one atomic transaction. All sign, the merchant gets paid in
+full. One misses, no buyer money moves. No escrow, no custody."
 
-Show: home page. Caption: "Nobody pays unless everybody pays."
+## Live deal, open spots
 
-## Scene 2, one link, open spots
+"Let's run it live on snapsplit.pages.dev. The merchant creates
+four open spots at 10 testnet XLM each, no buyer addresses needed
+up front. Friends open the group link, claim their spots, and once
+full, the deal locks into one Stellar transaction. The classic flow
+needs no smart contract. Stellar's atomic transactions do the work."
 
-"The merchant shares one link. No buyer addresses up front. Each buyer
-claims a spot, the deal locks, then everyone signs."
+## Signing, then settling
 
-## Scene 3, signing is not paying
+"Each buyer signs their share. Signing isn't paying yet. When the
+last signature lands, SnapSplit checks every balance and settles in
+one shot. Paid. And here's that live transaction confirmed on
+stellar.expert."
 
-"Signing is not paying. Two of three signed, merchant still has
-nothing. Money moves only when the whole group settles."
-
-## Scene 4, it settles
-
-"Fourth signature lands. One transaction, four payments of ten XLM,
-merchant up forty. The hash is on the explorer."
-
-Video explorer frame carries success tx
+The explorer frame carries success tx
 `3b2acce981910d015fd01f8ce55c9544ddc1b04a5af55036bd3a32848bf17a02`
-(27 Dec 2026, 4 buyers x 10 XLM).
+(27 Dec 2026, 4 buyers x 10 XLM, merchant up 40 XLM).
 
-## Scene 5, it refuses
+## The refusal
 
-"The fail case: one buyer is short, so the network refuses
-everything. Balances unchanged. Only the coordinator paid a tiny fee."
+"Now, what if one friend comes up short? Here, a buyer owes more
+testnet XLM than they hold. SnapSplit catches it before submit.
+Even pushed raw to testnet, Stellar rejects the whole transaction
+with op_underfunded. Nobody's balance moves."
 
-Proof card: `tx_failed` / `op_underfunded`, merchant and buyer
-balances unchanged, coordinator fee 0.00003 XLM, fail tx
-`9d87434d...4d14d`. Buyers never pay the fee.
+Proof behind that scene: fail tx `9d87434d...4d14d`,
+`tx_failed` / `op_underfunded`, merchant and buyer balances
+unchanged, only the coordinator paid the 0.00003 XLM network fee.
+Buyers never pay the fee.
 
-## Scene 6, USDC, path payments, phone signing
+## More rails
 
-"USDC works too, with capped path payments. Phone wallets sign over
-SEP-7: callback proven, real phone scan not tested yet."
+"There's more wired in on testnet, SEP-7 phone QR signing, USDC,
+and path payments where buyers pay XLM and the merchant gets exact
+USDC."
 
 The SEP-7 callback is proven with a real signed XDR on testnet. A
-real mobile wallet scan is not tested yet, and the caption says so.
+real mobile wallet scan is not tested yet, and is not claimed.
 
-## Scene 7, second mode: Soroban
+## Soroban mode and the test passkey
 
-"Second mode: Soroban. Each buyer signs only their own entry. One
-contract call pays the merchant, and never holds the money."
+"SnapSplit also includes an optional second Soroban mode for smart
+wallet buyers. Here's a test passkey wallet running live on Stellar
+testnet, no seed phrase. It deploys a fresh C-address smart wallet,
+signs with the test passkey, and settles a group deal on chain,
+confirmed right here on Stellar Expert."
 
-Show: Varial "Confirm Authorizations" popup (settle + transfer).
-
-## Scene 8, smart wallet buyer
-
-"Smart wallets work there too. A C address paid its share on testnet,
-That passkey was simulated
-on a computer."
-
-Video explorer frame: test passkey settle tx
+The explorer frame carries test passkey settle tx
 `b7b02bfb17c7e896a484d86f0600749ed8a2d221d404dc6b743c8c4699ded70`,
-1 + 1 = 2 XLM in one settle call. The passkey in the video
-was simulated on a computer, not a real device passkey, and the
-video says so. After the video was made, the group test was run
-from a real phone on 27 Dec 2026 and settled, passkey wallet
+1 + 1 = 2 XLM in one settle call. The passkey in the video was a
+test passkey, simulated on a computer, not a real device passkey,
+and the video says so. After the video was made, the group test was
+run from a real phone on 27 Dec 2026 and settled, passkey wallet
 1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one call:
 [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
 See `docs/passkey-wallet.md`.
 
-## Scene 9, close
+## Agent checkout, relayer, close
 
-"Classic flow needs no contract of ours. No escrow, no pool.
-Fifty-two gate tests, fresh proof every run. Testnet only."
-(caption in the current video says gate tests)
+"An AI agent can run checkout over HTTP 402, and the relayer covers
+network fees, so buyers pay just their share. All 52 gate tests
+pass with npm test with every testnet hash in the README proof
+table. Try the live testnet demo at snapsplit.pages.dev, or check
+the code at github.com/0xaasis/snapsplit."
 
-The classic flow needs no SnapSplit contract; Soroban is an optional
-second mode with the same all-or-nothing rule. 52/52 gate tests against
-the real API, `npm test`. Fresh proof every run, `npm run demo`.
+The video says 52 gate tests. A 53rd gate test was added after
+the video, on 27 Dec 2026, for the Soroban group bind above.
+`npm test` now runs 53.
 
 ## Audio check
 

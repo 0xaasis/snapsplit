@@ -957,6 +957,160 @@ async function main() {
     `buyer deltas ${s4After.buyers[0] - s4Before.buyers[0]},${s4After.buyers[1] - s4Before.buyers[1]} stroops (share only), coordinator delta ${s4After.coord - s4Before.coord} = -fee_charged ${s4Fee}, ` +
     `smart prep ${s4Smart.status}, smart missing ${s4SmartMissing.status}, muxed ${s4Muxed.status}`);
 
+
+  // S5: group bind. Entries for a 3-buyer deal carry the full-group
+  // hash, count and total. A subset call carrying full-group signed
+  // entries fails on chain, moves nothing and does not burn the
+  // deal_id; the full call then settles with the same signatures.
+  // Also pins the small fixes: passkey relay constructor verifier,
+  // secret minimum, blocked expiry, double-sign page warnings.
+  const s5Prep = await api('/api/soroban/prepare', {
+    merchant: merchant.publicKey(), asset: { code: 'XLM' },
+    buyers: buyers.map((b, i) => ({
+      address: b.publicKey(), share: String(i + 1) })),
+    classicDealId: require('crypto').randomBytes(16).toString('hex'),
+  });
+  const s5Signed = [];
+  let s5ArgsOk = s5Prep.status === 200 && s5Prep.data.buyerCount === 3 &&
+    s5Prep.data.totalStroops === '60000000' && Boolean(s5Prep.data.groupHash);
+  for (const b of buyers) {
+    const entry = settleLib.authEntryFromXdr(s5Prep.data.entries[b.publicKey()]);
+    const args = settleLib.entryAuthArgs(entry);
+    s5ArgsOk = s5ArgsOk && args.length === 8 &&
+      Buffer.from(args[4]).toString('hex') === s5Prep.data.groupHash &&
+      Number(args[5]) === 3 && BigInt(args[6]) === 60000000n;
+    s5Signed.push(await settleLib.signAuthEntryWithKeypair(
+      entry, b, s5Prep.data.expiresLedger));
+  }
+  const s5Coord = Keypair.random();
+  await fundTestnetAccount(s5Coord.publicKey());
+  const s5Before = {
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: await Promise.all(buyers.map(b => xlmStroops(b.publicKey()))),
+  };
+  const s5SubsetTx = await settleLib.buildSettleTx({
+    contractId: s5Prep.data.contractId, dealId: s5Prep.data.dealId,
+    merchant: merchant.publicKey(), token: s5Prep.data.token,
+    buyers: buyers.slice(0, 2).map(b => b.publicKey()),
+    amounts: ['10000000', '20000000'],
+    expiresLedger: s5Prep.data.expiresLedger,
+    source: s5Coord.publicKey(),
+  });
+  const s5SubsetSim = await settleLib.simulateSettle(s5SubsetTx);
+  const s5Subset = await settleLib.submitSettle(settleLib.assembleSignedSettle(
+    s5SubsetTx, s5SubsetSim.sim, s5Signed.slice(0, 2), s5Coord));
+  const s5Mid = {
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: await Promise.all(buyers.map(b => xlmStroops(b.publicKey()))),
+  };
+  const s5SettledAfterSubset = await settleLib.isSettled(
+    s5Prep.data.contractId, s5Prep.data.dealId, s5Coord.publicKey());
+  const s5Full = await api('/api/soroban/submit', {
+    ticket: s5Prep.data.ticket,
+    signedEntries: s5Signed.map(e => settleLib.authEntryToXdr(e)),
+  });
+  const s5After = {
+    merchant: await xlmStroops(merchant.publicKey()),
+    buyers: await Promise.all(buyers.map(b => xlmStroops(b.publicKey()))),
+  };
+  // Passkey relay constructor: pinned verifier passes validation, a
+  // different verifier, extra signer or a policy is refused.
+  const relay = require('../lib/passkeyRelay');
+  const deployerKp = Keypair.fromRawEd25519Seed(
+    sdk.hash(Buffer.from('openzeppelin-smart-account-kit')));
+  const mkDeploy = async (verifier, signerCount, policyCount) => {
+    const signer = () => sdk.xdr.ScVal.scvVec([
+      sdk.xdr.ScVal.scvSymbol('External'),
+      sdk.Address.fromString(verifier).toScVal(),
+      sdk.xdr.ScVal.scvBytes(Buffer.concat([
+        Buffer.from([4]), Buffer.alloc(64, 7), Buffer.from('cred-id')])),
+    ]);
+    const create = new sdk.xdr.CreateContractArgsV2({
+      contractIdPreimage: sdk.xdr.ContractIdPreimage
+        .contractIdPreimageFromAddress(
+          new sdk.xdr.ContractIdPreimageFromAddress({
+            address: sdk.Address.fromString(relay.SHARED_DEPLOYER).toScAddress(),
+            salt: Buffer.alloc(32, 9),
+          })),
+      executable: sdk.xdr.ContractExecutable.contractExecutableWasm(
+        Buffer.from(relay.ACCOUNT_WASM_HASH, 'hex')),
+      constructorArgs: [
+        sdk.xdr.ScVal.scvVec(Array.from({ length: signerCount }, signer)),
+        sdk.xdr.ScVal.scvMap(Array.from({ length: policyCount }, () =>
+          new sdk.xdr.ScMapEntry({
+            key: sdk.Address.fromString(smartWallet).toScVal(),
+            val: sdk.xdr.ScVal.scvVoid(),
+          }))),
+      ],
+    });
+    const entry = new sdk.xdr.SorobanAuthorizationEntry({
+      credentials: sdk.xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new sdk.xdr.SorobanAddressCredentials({
+          address: sdk.Address.fromString(relay.SHARED_DEPLOYER).toScAddress(),
+          nonce: sdk.xdr.Int64.fromString('42'),
+          signatureExpirationLedger: 999999999,
+          signature: sdk.xdr.ScVal.scvVoid(),
+        })),
+      rootInvocation: new sdk.xdr.SorobanAuthorizedInvocation({
+        function: sdk.xdr.SorobanAuthorizedFunction
+          .sorobanAuthorizedFunctionTypeCreateContractV2HostFn(create),
+        subInvocations: [],
+      }),
+    });
+    const signedEntry = await settleLib.signAuthEntryWithKeypair(
+      entry, deployerKp, 999999999);
+    return {
+      func: sdk.xdr.HostFunction.hostFunctionTypeCreateContractV2(create)
+        .toXDR('base64'),
+      auth: [settleLib.authEntryToXdr(signedEntry)],
+    };
+  };
+  // mkDeploy is async (signing), so resolve the four payloads first.
+  const deployGood = await mkDeploy(relay.WEBAUTHN_VERIFIER_ADDRESS, 1, 0);
+  const deployEvil = await mkDeploy(smartWallet, 1, 0);
+  const deployExtra = await mkDeploy(relay.WEBAUTHN_VERIFIER_ADDRESS, 2, 0);
+  const deployPolicy = await mkDeploy(relay.WEBAUTHN_VERIFIER_ADDRESS, 1, 1);
+  const relayCheck = payload => {
+    try { relay.validateDeployPayload(payload); return true; }
+    catch { return false; }
+  };
+  // Secret minimum and blocked expiry, unit level.
+  const sorobanMode = require('../lib/sorobanMode');
+  let secretRefused = false;
+  try { sorobanMode.assertSecret('short'); } catch { secretRefused = true; }
+  const { DealStore } = require('../lib/deals');
+  const expiryStore = new DealStore({ dataFile: null });
+  const blockedDeal = {
+    status: 'blocked', resultHash: null, submitPromise: null,
+    expiresAt: Date.now() - 200000,
+    buyers: [{ signature: 'x' }, { signature: 'y' }],
+    coordinator: null,
+  };
+  expiryStore.refreshExpiry(blockedDeal, false);
+  record('S5', 'group bind: subset call with full-group entries fails on chain, nothing moves, deal_id survives, full settle succeeds; relay verifier, secret floor, blocked expiry, double-sign warnings pinned',
+    s5ArgsOk &&
+      s5Subset.status === 'FAILED' &&
+      JSON.stringify(s5Before, (k, v) => typeof v === 'bigint' ? String(v) : v) ===
+        JSON.stringify(s5Mid, (k, v) => typeof v === 'bigint' ? String(v) : v) &&
+      s5SettledAfterSubset === false &&
+      s5Full.status === 200 && s5Full.data.status === 'SUCCESS' &&
+      s5After.merchant - s5Before.merchant === 60000000n &&
+      relayCheck(deployGood) === true &&
+      relayCheck(deployEvil) === false &&
+      relayCheck(deployExtra) === false &&
+      relayCheck(deployPolicy) === false &&
+      secretRefused === true &&
+      blockedDeal.status === 'expired' &&
+      pageHtml.includes('Do not sign both ways') &&
+      pageHtml.includes('Pick one mode for this deal') &&
+      pageHtml.includes('classicDealId: deal.id') &&
+      !pageHtml.includes('lines.slice(0, 19)'),
+    `args ok ${s5ArgsOk}, subset ${s5Subset.status} ${s5Subset.hash}, ` +
+    `settled after subset ${s5SettledAfterSubset}, full ${s5Full.data.status} ${s5Full.data.hash}, ` +
+    `merchant delta ${s5After.merchant - s5Before.merchant} stroops, ` +
+    `relay good/evil/extra/policy ${relayCheck(deployGood)}/${relayCheck(deployEvil)}/${relayCheck(deployExtra)}/${relayCheck(deployPolicy)}, ` +
+    `secret refused ${secretRefused}, blocked -> ${blockedDeal.status}`);
+
   // P1: passkey wallet wiring. The relay refuses anything that is
   // not a smart account deploy, the one-tap test deal prepares with
   // a C buyer and refuses to settle until that buyer signs, and the

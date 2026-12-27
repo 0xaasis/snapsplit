@@ -676,7 +676,7 @@
         </div>
       </div>
       <div class="stat-row">
-        <span><b id="testCount">52</b> gate tests, <span class="mono">npm test</span></span>
+        <span><b id="testCount">53</b> gate tests, <span class="mono">npm test</span></span>
         <span><b>19</b> buyers max per deal</span>
         <span><b>0</b> escrow, pool or custody</span>
         <span><b>1</b> transaction for the whole group</span>
@@ -1116,12 +1116,12 @@ function drawPreview() {
     if (count && isFinite(share) && share > 0) eachText = trimNum(share) + ' each';
   } else {
     const lines = $('buyers').value.trim().split('\n').filter(Boolean);
-    count = Math.min(lines.length, 19);
-    shares = lines.slice(0, 19).map(line =>
+    count = lines.length;
+    shares = lines.map(line =>
       parseFloat((line.split(',')[1] || '').trim()) || 0);
     const sum = shares.reduce((acc, v) => acc + v, 0);
-    total = count && sum > 0 ? trimNum(sum) : null;
-    if (count >= 2 && shares[0] > 0 && shares.every(v => v === shares[0])) {
+    total = count >= 2 && count <= 19 && sum > 0 ? trimNum(sum) : null;
+    if (count >= 2 && count <= 19 && shares[0] > 0 && shares.every(v => v === shares[0])) {
       eachText = trimNum(shares[0]) + ' each';
     }
     while (shares.length < 2) shares.push(shares[0] > 0 ? shares[0] : 1);
@@ -1132,10 +1132,12 @@ function drawPreview() {
       ? 'Total: ' + total + ' ' + assetCode + ', ' + count +
         (count === 1 ? ' buyer' : ' buyers') +
         (eachText ? ' at ' + eachText.replace(' each', '') + ' ' + assetCode + ' each' : '') + '.'
-      : ($('mode').value === 'open' && $('slots').value &&
-          (Number($('slots').value) < 2 || Number($('slots').value) > 19)
-          ? 'Open spots must be between 2 and 19.'
-          : 'Add spots and a share, the total shows here and on the ring.');
+      : (count > 19
+          ? 'Too many buyers: a deal holds 2 to 19 buyers, you listed ' + count + '.'
+          : ($('mode').value === 'open' && $('slots').value &&
+              (Number($('slots').value) < 2 || Number($('slots').value) > 19)
+              ? 'Open spots must be between 2 and 19.'
+              : 'Add spots and a share, the total shows here and on the ring.'));
   }
   const segments = shares.map((share, i) =>
     ({ state: 'waiting', share }));
@@ -1569,6 +1571,16 @@ function renderSignArea() {
         'You can still sign now. Your money only moves when the whole group settles, ' +
         'and the fix can happen any time before the window closes.</div>';
     }
+    const sorobanInFlight = Object.keys(sorobanSigned).length > 0 ||
+      (sorobanResult && sorobanResult.status === 'SUCCESS');
+    if (sorobanInFlight) {
+      html += '<div class="note warn"><b>Do not sign both ways.</b> ' +
+        'Soroban entries for this group are already being collected on ' +
+        'this page. Classic and Soroban are two separate payments and ' +
+        'are not linked on chain, so signing both can pay the merchant ' +
+        'twice. Finish in Soroban mode below, or let those entries ' +
+        'expire (about 30 minutes) before signing classic.</div>';
+    }
     html += '<div class="confirm-card"><div class="c-lbl">Check this before you sign</div>' +
       '<div class="c-amount">' + esc(mine.share) + ' ' + esc(deal.asset.code) + '</div>' +
       (deal.payAsset ? '<p>You pay in XLM: about ' + esc(mine.payExpected || '') +
@@ -1588,7 +1600,8 @@ function renderSignArea() {
       'can settle any time before the window closes. Signing is not paying: ' +
       'you are only charged if the whole group settles. The amount and ' +
       'address in the wallet popup must match this card.</p></div>' +
-      '<button id="signBtn">Sign my ' + esc(mine.share) + ' ' + esc(deal.asset.code) + ' share</button>';
+      '<button id="signBtn"' + (sorobanInFlight ? ' disabled' : '') +
+      '>Sign my ' + esc(mine.share) + ' ' + esc(deal.asset.code) + ' share</button>';
   }
 
   if (deal.status === 'blocked' && allSigned) {
@@ -1658,11 +1671,23 @@ function renderSignArea() {
       'taken back before it expires (about 30 minutes). Entries are ' +
       'collected on this page: a buyer who signs on another device ' +
       'copies their signed entry and sends it to whoever settles, ' +
-      'who pastes it below.</p>';
+      'who pastes it below. Each entry binds the full group (group ' +
+      'hash, buyer count and total), so it cannot settle a subset.</p>' +
+      (deal.sorobanOnly ? '' :
+        '<div class="note warn"><b>Pick one mode for this deal.</b> ' +
+        'Do not sign classic above and Soroban here. They are two ' +
+        'separate payments, not linked on chain, and signing both can ' +
+        'pay the merchant twice.</div>');
     if (deal.payAsset) {
       html += '<p class="hint">Not for this deal: buyers here pay XLM ' +
         'while the merchant receives USDC, and Soroban mode settles in ' +
         'one token. Use the classic signing above.</p>';
+    } else if (!deal.sorobanOnly && deal.signedCount > 0) {
+      html += '<p class="hint"><b>Classic signatures already exist ' +
+        'for this deal (' + deal.signedCount + ' of ' + deal.buyerCount +
+        '), so Soroban prepare is blocked here.</b> Signing Soroban too ' +
+        'could pay the merchant twice. Finish classic above, or cancel ' +
+        'this deal and make a fresh one for Soroban mode.</p>';
     } else if (!sorobanPrep) {
       html += '<button class="ghost" id="sorobanPrepare">Prepare Soroban settle</button>' +
         '<p class="hint">Prepares the contract call for this exact group ' +
@@ -1679,7 +1704,17 @@ function renderSignArea() {
         ' Soroban entries signed.</b> Contract ' +
         '<span class="mono">' + esc(sorobanPrep.contractId.slice(0, 8)) + '...</span>, ' +
         'total ' + esc(sorobanPrep.total) + ' ' + esc(sorobanPrep.asset.code) +
-        ' to the merchant in one call.</p>';
+        ' to the merchant in one call.' +
+        (sorobanPrep.groupHash
+          ? ' Group hash <span class="mono">' +
+            esc(sorobanPrep.groupHash.slice(0, 12)) + '...</span> binds ' +
+            'all ' + esc(sorobanPrep.buyerCount) + ' buyers.'
+          : '') + '</p>' +
+        (!deal.sorobanOnly && deal.signedCount > 0
+          ? '<div class="note warn"><b>Classic signatures appeared ' +
+            'for this deal.</b> Do not settle Soroban as well, that can ' +
+            'pay twice. Pick one mode and let the other expire or cancel.</div>'
+          : '');
       for (const b of deal.buyers) {
         html += '<div class="row"><span class="k mono">' +
           esc(b.address.slice(0, 6)) + '...' + esc(b.address.slice(-4)) +
@@ -1714,7 +1749,8 @@ function renderSignArea() {
       html += '<label for="sorobanEntryIn">Or paste a signed auth entry (XDR)</label>' +
         '<textarea id="sorobanEntryIn"></textarea>' +
         '<button class="ghost" id="sorobanPaste">Add signed entry</button>';
-      if (done === deal.buyerCount && !sorobanResult) {
+      if (done === deal.buyerCount && !sorobanResult &&
+          (deal.sorobanOnly || deal.signedCount === 0)) {
         html += '<button id="sorobanSubmit">Settle in one contract call</button>';
       }
       if (!sorobanResult) {
@@ -1965,6 +2001,7 @@ async function sorobanPrepare(btn) {
         merchant: deal.merchant,
         asset: deal.asset,
         buyers: deal.buyers.map(b => ({ address: b.address, share: b.share })),
+        classicDealId: deal.id,
       }),
     });
     sorobanSigned = {};

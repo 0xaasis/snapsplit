@@ -481,7 +481,7 @@ export default {
       if (request.method === 'GET' && url.pathname === '/health') {
         return send(200, { ok: true, network: 'testnet', hosted: true });
       }
-      if (!secret) {
+      if (!secret || secret.length < 32) {
         return send(500, { error: 'hosted demo is not configured yet' });
       }
       const store = new DealStore({ dataFile: null });

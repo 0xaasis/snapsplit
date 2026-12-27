@@ -110,6 +110,16 @@ def deploy(acct):
     worker_path = os.path.join(ROOT, "_worker.js")
     if not os.path.isfile(worker_path):
         raise SystemExit("dist-pages/_worker.js missing, run ./build-worker.sh first")
+    # The video and og.png are hosted binaries, not in the public repo.
+    # A fresh clone builds without them, and deploying that bundle
+    # would replace the live demo with one missing both files.
+    missing = [fn for fn in ("snapsplit-demo-90s.mp4", "og.png")
+               if not os.path.isfile(os.path.join(ROOT, fn))]
+    if missing and "--allow-missing-assets" not in sys.argv:
+        raise SystemExit(
+            "refusing to deploy, dist-pages is missing " + ", ".join(missing) +
+            " (hosted binaries, not in the public repo). "
+            "Pass --allow-missing-assets only if that is really intended.")
     worker_code = open(worker_path, "rb").read()
     files, modules = [], []
     for fn in sorted(os.listdir(ROOT)):

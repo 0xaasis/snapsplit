@@ -3,15 +3,21 @@
 //!
 //! One call moves every buyer's share straight from that buyer to the
 //! merchant. The contract never holds funds, so there is no escrow.
-//! Each buyer authorizes only their own share of one specific deal
-//! (deal_id, merchant, token, amount, expires_ledger), following the
-//! multi-party auth pattern of stellar/soroban-examples atomic_swap.
+//! Each buyer authorizes their own share of one specific deal AND the
+//! whole group they agreed to settle with: the auth args carry a hash
+//! of every (buyer, amount) pair plus the buyer count and total, all
+//! computed by the contract from the call itself (deal_id, merchant,
+//! token, amount, group_hash, buyer_count, total, expires_ledger).
+//! A subset, swapped or re-priced call produces different auth args,
+//! so full-group signatures cannot settle a partial group or burn
+//! the deal_id. Multi-party auth pattern of
+//! stellar/soroban-examples atomic_swap, extended with the group bind.
 //! If any check, authorization, or transfer fails, the whole call
 //! reverts and no balance changes.
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
-    Env, IntoVal, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address,
+    Bytes, BytesN, Env, IntoVal, Vec,
 };
 
 /// Same cap as the classic SnapSplit flow (20 signatures minus the coordinator).
@@ -56,6 +62,23 @@ pub struct Settled {
     pub buyer_count: u32,
 }
 
+/// Hash binding the full buyer group: sha256 over
+/// "snapsplit-group-v1" || buyer_count (u32 BE) || for each buyer in
+/// order: buyer address ScVal XDR || amount (i128 BE).
+/// lib/sorobanSettle.js groupHash() builds the identical preimage.
+fn compute_group_hash(env: &Env, buyers: &Vec<Address>, amounts: &Vec<i128>) -> BytesN<32> {
+    let mut preimage = Bytes::from_slice(env, b"snapsplit-group-v1");
+    preimage.append(&Bytes::from_slice(env, &buyers.len().to_be_bytes()));
+    for i in 0..buyers.len() {
+        preimage.append(&buyers.get_unchecked(i).to_xdr(env));
+        preimage.append(&Bytes::from_slice(
+            env,
+            &amounts.get_unchecked(i).to_be_bytes(),
+        ));
+    }
+    env.crypto().sha256(&preimage).into()
+}
+
 #[contract]
 pub struct SnapSplitSettle;
 
@@ -77,7 +100,7 @@ impl SnapSplitSettle {
         if n != amounts.len() {
             return Err(Error::LengthMismatch);
         }
-        if n == 0 || n > MAX_BUYERS {
+        if n < 2 || n > MAX_BUYERS {
             return Err(Error::InvalidBuyerCount);
         }
         let mut total: i128 = 0;
@@ -111,8 +134,13 @@ impl SnapSplitSettle {
             .persistent()
             .extend_ttl(&key, SETTLED_TTL_THRESHOLD, SETTLED_TTL_EXTEND_TO);
 
-        // 4. Each buyer approves exactly their own share of this deal,
-        //    then pays the merchant directly. Funds never touch this contract.
+        // 4. Each buyer approves their own share of this deal as part
+        //    of this exact group (group hash + count + total, computed
+        //    here from the call), then pays the merchant directly.
+        //    Funds never touch this contract. A subset, swapped or
+        //    re-priced call changes the group hash, count or total, so
+        //    full-group signatures do not authorize it.
+        let group_hash = compute_group_hash(&env, &buyers, &amounts);
         let token_client = token::Client::new(&env, &token);
         for i in 0..n {
             let buyer = buyers.get_unchecked(i);
@@ -123,6 +151,9 @@ impl SnapSplitSettle {
                     merchant.clone(),
                     token.clone(),
                     amount,
+                    group_hash.clone(),
+                    n,
+                    total,
                     expires_ledger,
                 )
                     .into_val(&env),
@@ -139,6 +170,13 @@ impl SnapSplitSettle {
         .publish(&env);
 
         Ok(total)
+    }
+
+    /// The group hash buyers authorize, for clients to display and
+    /// verify before signing. Same computation settle() binds into
+    /// every buyer's auth args.
+    pub fn group_hash(env: Env, buyers: Vec<Address>, amounts: Vec<i128>) -> BytesN<32> {
+        compute_group_hash(&env, &buyers, &amounts)
     }
 
     /// True if this deal_id has already settled.

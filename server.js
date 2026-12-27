@@ -20,6 +20,9 @@ function createServer(options = {}) {
   });
   const sorobanSecret = options.sorobanSecret || process.env.SNAP_TOKEN_SECRET ||
     crypto.randomBytes(32).toString('hex');
+  if (sorobanSecret.length < 32) {
+    throw new Error('SNAP_TOKEN_SECRET must be at least 32 characters');
+  }
   const limits = {
     createPerHour: options.createPerHour ?? 30,
     badTokenPerMinute: options.badTokenPerMinute ?? 20,
