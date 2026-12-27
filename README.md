@@ -14,6 +14,38 @@ An optional Soroban mode sits next to it. Nobody pays means no buyer
 share and no merchant amount moves on a failed deal; the coordinator
 can still pay the small network fee for a submitted failed transaction.
 
+## Judges start here, 2 minutes
+
+1. Watch the two minute demo:
+   [snapsplit-demo-90s.mp4](https://snapsplit.pages.dev/snapsplit-demo-90s.mp4).
+   Then open the live demo, [snapsplit.pages.dev](https://snapsplit.pages.dev).
+2. Check a settled classic deal and a refused one on the explorer:
+   settled [058702b8...](https://stellar.expert/explorer/testnet/tx/058702b861d0375423fe2a382fde90476311abfbb9a96c0f2ce84ee3dac03243)
+   (merchant 10000 to 10030 in one transaction), refused
+   [9d87434d...](https://stellar.expert/explorer/testnet/tx/9d87434d076b1832afcbd862a386b7a61792a34ff759515543295b5b00a7d14d)
+   (`op_underfunded`, no buyer balance moved, coordinator paid the fee).
+3. On the live page, create a passkey wallet, then run the group test.
+   Expected: you pay 1 testnet XLM, the demo buyer pays 1, the merchant
+   gets 2 in one Soroban contract call on the current contract
+   `CA2VF2XASFPHLOZXEIJTLN3PD4I2BR453AHB2H26QRFYKWESGYFI7NPI`, and the
+   page links the settle transaction. The recorded real phone run,
+   [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe),
+   settled on the previous contract `CCABEA65...`; a fresh phone run
+   on the current contract is still to be recorded.
+4. Run the tests: `npm ci && npm run check && npm test` (53 gate tests).
+   Contract tests: `cd contracts/snapsplit-settle && cargo test` (17 tests).
+
+Prior art, plainly: OneTab did group checkout first on Solana, and
+[BeforeStock](https://dorahacks.io/build/55814) in this same hackathon
+does the same classic all-or-nothing transaction. SnapSplit is not
+claiming that core is new. What it adds on Stellar: a passkey
+smart-account buyer with no seed phrase, an optional Soroban mode
+whose auth binds the full group (subset settle fails on chain,
+[e1895072...](https://stellar.expert/explorer/testnet/tx/e18950724d867ca748e27a28f31a09f45823d97e7aa6e9e05811d32700467b0c),
+full group settles [1d98ba8f...](https://stellar.expert/explorer/testnet/tx/1d98ba8ff65dd82fc4c2a577e5508888551ba6c3b5ab80e26f12d93088c49f01)),
+an x402-style agent checkout flow, and a relayer fee-bump so buyers
+pay only their share.
+
 ## Try it live
 
 Hosted demo, Stellar testnet only:
@@ -150,7 +182,7 @@ are also 26 Dec, listed with the hashes.
 | Soroban smart wallet buyer | 27 Dec 2026 | 2 normal buyers + 1 smart wallet (C) buyer, merchant got 50 XLM in one call, simulated passkey not a real device | [e0c89ac9...](https://stellar.expert/explorer/testnet/tx/e0c89ac97b2a047793bfdee58c090f288684dfcfa3acfb3481f17bb7e90c5bee) |
 | Soroban Varial popup | 27 Dec 2026 | Real extension auth-entry confirm, merchant 10000 to 10010 | [21daea25...](https://stellar.expert/explorer/testnet/tx/21daea257843a34f65d1ecf6c71bc64ec8c3135114c4ef9c321150284ef9ee9b) |
 | Passkey wallet wiring | 27 Dec 2026 | Kit create, relay deploy, fund, sign entry, settle 1+1 XLM. Software authenticator proof of the same code path | [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0) |
-| Real phone passkey group settle | 27 Dec 2026 | Passkey wallet `CDMVC4...77VY` created on a real phone paid 1 XLM, demo buyer paid 1 XLM, merchant got 2 XLM in one contract call | [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe) |
+| Real phone passkey group settle (previous contract `CCABEA65...`) | 27 Dec 2026 | Passkey wallet `CDMVC4...77VY` created on a real phone paid 1 XLM, demo buyer paid 1 XLM, merchant got 2 XLM in one contract call on the previous contract; fresh phone run on current contract `CA2VF2XA...` still to be recorded | [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe) |
 | Relayer fee, classic | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.00003 | [bad27568...](https://stellar.expert/explorer/testnet/tx/bad275684786ea046c35905db8ab37ca77989729a2c9cacf255c3b70264e91e3) |
 | Relayer fee, Soroban | 27 Dec 2026 | Buyers -3/-4 exact share, fee 0; coordinator -0.0077062 | [f716379d...](https://stellar.expert/explorer/testnet/tx/f716379d6e64f043cace2aad4a65007d73fcaf42656828e0fadaba87b0c6e6ae) |
 | x402-style agent deal, hosted | 27 Dec 2026 | Agent create 402, buyers approve by PAYMENT-SIGNATURE header, merchant 10000 to 10005, PAYMENT-RESPONSE receipt | [0e029fb1...](https://stellar.expert/explorer/testnet/tx/0e029fb1e07e9f7204b4b33d08fd87ea130f086140056e6acb59d9c3de417b30) |
@@ -638,8 +670,9 @@ stellar CLI 30.1.0. Wasm sha256:
   [8906a3c1...](https://stellar.expert/explorer/testnet/tx/8906a3c182ed8c607951296873b999c165d305c6ee022705165f82e6add76fef)
   (`docs/soroban-mode-proof.mjs` reruns it).
 - Phone signing for Soroban mode works through the passkey wallet
-  on the live page, proven from a real phone on 27 Dec 2026
-  (49e8c043...). WalletConnect phone signing is not wired: the
+  on the live page, proven from a real phone on 27 Dec 2026 on the previous
+  contract `CCABEA65...` (49e8c043...); a fresh phone run on the
+  current contract `CA2VF2XA...` is still to be recorded. WalletConnect phone signing is not wired: the
   Stellar Wallets Kit WalletConnect module does not support
   `signAuthEntry`, and it needs our own WalletConnect project ID.
   Classic phone signing goes over SEP-7, callback proven with a
@@ -668,9 +701,11 @@ stellar CLI 30.1.0. Wasm sha256:
   The real device flow is on the live page now: create a passkey
   wallet in one tap, run the group test in a second tap, or claim a
   spot and sign in a real deal. Wiring was proven first with a
-  software authenticator, then on a real phone on 27 Dec 2026: the
-  passkey wallet `CDMVC4...77VY` paid 1 XLM, the demo buyer paid
-  1 XLM, and the merchant got 2 XLM in one contract call,
+  software authenticator, then on a real phone on 27 Dec 2026 on
+  the previous contract `CCABEA65...`: the passkey wallet
+  `CDMVC4...77VY` paid 1 XLM, the demo buyer paid 1 XLM, and the
+  merchant got 2 XLM in one contract call. A fresh phone run on
+  the current contract `CA2VF2XA...` is still to be recorded,
   [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
   See `docs/passkey-wallet.md`.
 

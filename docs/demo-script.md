@@ -70,12 +70,14 @@ signs with the test passkey, and settles a group deal on chain,
 confirmed right here on Stellar Expert."
 
 The explorer frame carries test passkey settle tx
-`b7b02bfb17c7e896a484d86f0600749ed8a2d221d404dc6b743c8c4699ded70`,
+`b7b02bfb17c7e896a484d86f06000749ed8a2d221d404dc6b743c8c4699ded70`,
 1 + 1 = 2 XLM in one settle call. The passkey in the video was a
 test passkey, simulated on a computer, not a real device passkey,
 and the video says so. After the video was made, the group test was
 run from a real phone on 27 Dec 2026 and settled, passkey wallet
-1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one call:
+1 XLM + demo buyer 1 XLM, merchant got 2 XLM in one call on
+the previous contract `CCABEA65...` (fresh phone run on current
+`CA2VF2XA...` still to be recorded):
 [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
 See `docs/passkey-wallet.md`.
 

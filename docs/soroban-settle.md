@@ -114,7 +114,8 @@ stellar CLI 30.1.0. Wasm sha256:
 - Phone signing in Soroban mode works through the passkey wallet
   on the live page, proven from a real phone on 27 Dec 2026: the
   passkey wallet paid 1 XLM, a demo buyer paid 1 XLM, and the
-  merchant got 2 XLM in one call,
+  merchant got 2 XLM in one call on the previous contract
+  `CCABEA65...` (fresh phone run on current `CA2VF2XA...` pending),
   [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
   WalletConnect phone signing is not wired: the Stellar Wallets Kit
   WalletConnect module cannot sign auth entries and needs our own
@@ -136,7 +137,8 @@ stellar CLI 30.1.0. Wasm sha256:
   mode may be G or C addresses; in the classic flow both are G only.
   Contract (C...) smart wallet buyers are accepted and proven on
   testnet, first with a simulated passkey (e0c89ac9..., 27 Dec 2026
-  NPT, not a real device) and then from a real phone (49e8c043...).
+  NPT, not a real device) and then from a real phone on the
+  previous contract `CCABEA65...` (49e8c043...).
   See `docs/smart-account-buyer.md` and `docs/passkey-wallet.md`.
   Submit re-simulates in enforce mode after signing, because
   recording simulation never runs a smart wallet's `__check_auth`
