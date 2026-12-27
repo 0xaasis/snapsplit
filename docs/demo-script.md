@@ -1,10 +1,9 @@
-# 90 second demo video script
+# Demo video script
 
-The shipped video (`docs/snapsplit-demo-90s.mp4`, 89.7s, 3840x2160 4K) is
-built from the real UI screenshots in this folder plus proof cards,
-with a spoken voiceover and captions on screen. Rebuild it with
-`scripts/build-demo-video.py` (needs ffmpeg, Pillow and edge-tts).
-The lines below are exactly what the voice says.
+The shipped video (hosted at snapsplit.pages.dev/snapsplit-demo-90s.mp4,
+126s, 1920x1080, not in this repo) is a real screen recording of the
+live app and the Stellar explorer, with a spoken voiceover. The scene
+notes below describe what it shows and the proof behind each scene.
 
 ## Scene 1, the problem
 
@@ -57,7 +56,9 @@ Show: Varial "Confirm Authorizations" popup (settle + transfer).
 ## Scene 8, smart wallet buyer
 
 "Smart wallets work there too. A C address paid its share on testnet,
-and the real phone passkey test passed."
+That passkey was simulated
+on a computer. A passkey wallet has since been created on a real
+phone, the group settle tx from that phone is still open."
 
 Proof card: smart wallet `CAB634LC...JGPXVM`, 10 + 25 + 15 = 50 XLM
 in one settle call, tx `e0c89ac9...c5bee`. The passkey was simulated
@@ -76,5 +77,5 @@ the real API, `npm test`. Fresh proof every run, `npm run demo`.
 ## Audio check
 
 The voiceover is a real spoken track, not silence. Verified with
-ffmpeg `volumedetect` on the shipped file: mean volume -17.8 dB,
-max volume -1.4 dB. Numbers are also in `docs/demo-video-result.json`.
+ffmpeg `volumedetect` on the shipped file: mean volume -17.9 dB,
+max volume -0.8 dB. Numbers are also in `docs/demo-video-result.json`.

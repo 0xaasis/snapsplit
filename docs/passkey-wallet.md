@@ -60,6 +60,7 @@ That is not a real device passkey and is not claimed as one.
   was refused first:
   [8db37240...](https://stellar.expert/explorer/testnet/tx/8db3724052dc5f220c7b88134c6872746b8a6849d99ef351c82603bb00aa8cf0)
 
-Still open: one real tap on a real phone. The flow above is built
-for exactly that, two taps on the live page. Until that tap lands,
-this repo claims the wiring, not a device passkey.
+A passkey wallet was created on a real phone on 27 Dec 2026
+(deploy and funding on chain). The group test settle from that
+phone is still open, no settle hash is claimed here; the wiring
+proof above is the on-chain record.

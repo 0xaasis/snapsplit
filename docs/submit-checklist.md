@@ -20,7 +20,7 @@ Concept: Stellar merchant group checkout. Merchant deal banata hai, har buyer ap
 - Submission description update naye proof ke saath, DoraHacks code Aasis dega
 - CI badge nahi, workflow push permission 403, YAML Aasis web UI se dalega (snapsplit-ci/check.yml), npm run check hai
 - x402 agent deal hosted proof 0e029fb1, relayer fee dono mode proof bad27568 + f716379d
-- Passkey wiring proof 8db37240 software authenticator se, real phone tap Aasis ka baki, dawa nahi
+- Passkey wiring proof 8db37240 software authenticator se, real phone pe wallet bana 27 Dec, group settle hash abhi nahi, dawa nahi
 - WalletConnect phone signing nahi, projectId chahiye, SEP-7 wala rasta hai
 - Merchant pilot nahi hua, draft ready, bheja nahi
 
