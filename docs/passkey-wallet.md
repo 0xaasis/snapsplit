@@ -21,7 +21,9 @@ chosen even after a second one was made by mistake; when the
 browser knows two or more wallets, the page also lists them as
 buttons. Create warns first when a wallet already exists on the
 device and only makes another one on a second, deliberate tap.
-Creating never deletes the older passkey or its balance.
+Creating never deletes the older passkey or its balance. A brand
+new wallet can take a minute to show up on an explorer; the page
+waits for the chain to confirm it before calling it ready.
 
 In a real deal: open the group link on the phone, claim a spot with
 the passkey wallet, and sign your share in the Soroban panel when
