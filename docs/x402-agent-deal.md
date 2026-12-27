@@ -7,6 +7,9 @@ transaction. No browser, no page, no human clicking. Testnet only.
 
 ## The flow
 
+Every buyer must approve before the deal expires. One approval on
+its own settles nothing and moves no money.
+
 1. Create. The agent names the merchant and every buyer with their
    exact share.
 
