@@ -11,7 +11,7 @@
     "demo:x402": "node scripts/x402-agent-demo.js",
     "start": "node server.js",
     "test": "node test/gate.js",
-    "check": "node --check server.js && node --check worker.js && node --check lib/deals.js && node --check lib/stellar.js && node --check lib/sorobanMode.js && node --check lib/sorobanSettle.js && node --check lib/x402.js && node --check lib/passkeyRelay.js && node --check public/qr.js && node --check test/gate.js && node --check demo.js && node --check scripts/x402-agent-demo.js",
+    "check": "node --check server.js && node --check worker.js && node --check lib/deals.js && node --check lib/stellar.js && node --check lib/sorobanMode.js && node --check lib/sorobanSettle.js && node --check lib/x402.js && node --check lib/passkeyRelay.js && node --check public/qr.js && node --check test/gate.js && node --check demo.js && node --check scripts/x402-agent-demo.js && node --check scripts/relayer-fee-proof.js && node --check scripts/smart-buyer-demo.js && node --check scripts/passkey-kit-entry.js && node --check docs/soroban-mode-proof.mjs",
     "build:passkey": "esbuild scripts/passkey-kit-entry.js --bundle --format=esm --platform=browser --minify --outfile=public/passkey-kit.js"
   },
   "dependencies": {

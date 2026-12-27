@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build SnapSplit 90s demo video with real TTS voiceover.
+"""Build SnapSplit two minute demo video (126.2s, filename keeps 90s) with real TTS voiceover.
 
 Needs ffmpeg, Pillow, edge-tts (pip install edge-tts). Writes
 /tmp/snapvid/snapsplit-demo-90s.mp4; copy it to docs/ and dist-pages/.
@@ -66,13 +66,13 @@ SCENES = [
       ("25 XLM came from the smart wallet", MINT),
       ("Simulated passkey in this scene", MINT),
       ("tx e0c89ac9\u2026c5bee", MUTED)]),
-    ("Classic flow needs no contract",
-     "No escrow, no pool \u00b7 52 attack tests \u00b7 testnet only",
-     "Classic flow needs no contract. No escrow, no pool. Fifty-two attack tests, fresh proof every run. Testnet only.",
+    ("Classic flow needs no SnapSplit contract",
+     "No escrow, no pool \u00b7 52 gate tests \u00b7 testnet only",
+     "Classic flow needs no contract of ours. No escrow, no pool. Fifty-two gate tests, fresh proof every run. Testnet only.",
      None,
      [("Classic: atomic Stellar transaction, no contract", MINT),
       ("Soroban: optional second mode, same all-or-nothing rule", WHITE),
-      ("52 / 52 attack tests pass   \u00b7   npm test", WHITE),
+      ("52 / 52 gate tests pass   \u00b7   npm test", WHITE),
       ("Fresh proof every run   \u00b7   npm run demo", WHITE),
       ("snapsplit.pages.dev", MUTED)]),
 ]

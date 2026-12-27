@@ -1,4 +1,4 @@
-// Gate attack tests from the security checklist, run against the real API
+// Gate tests from the security checklist, run against the real API
 // on testnet with fresh accounts:  npm test
 // Writes test-results.json. A test that cannot run says so, it never fakes a pass.
 const fs = require('fs');
