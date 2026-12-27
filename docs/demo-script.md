@@ -66,15 +66,15 @@ on a computer, not a real device passkey. See
 
 ## Scene 9, close
 
-"Classic flow needs no contract. No escrow, no pool. Forty-nine
+"Classic flow needs no contract. No escrow, no pool. Fifty-two
 attack tests, fresh proof every run. Testnet only."
 
 The classic flow needs no contract; Soroban is an optional second
-mode with the same all-or-nothing rule. 49/49 attack tests against
+mode with the same all-or-nothing rule. 52/52 attack tests against
 the real API, `npm test`. Fresh proof every run, `npm run demo`.
 
 ## Audio check
 
 The voiceover is a real spoken track, not silence. Verified with
 ffmpeg `volumedetect` on the shipped file: mean volume -17.8 dB,
-max volume -1.5 dB. Numbers are also in `docs/demo-video-result.json`.
+max volume -1.4 dB. Numbers are also in `docs/demo-video-result.json`.
