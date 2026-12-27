@@ -84,10 +84,13 @@ Real phone proof, 27 Dec 2026: a passkey wallet created on a real
 phone ran the group test on the live page and settled.
 
 - Wallet: `CDMVC45XZK72N362DWH47E7LQZRTGUE7I3NUTORBZ6TEV27YCGDM77VY`
-- Group test settle, passkey wallet 1 XLM + demo buyer 1 XLM,
-  merchant got 2 XLM in one `settle` call on the previous
-  contract `CCABEA65...`, successful on testnet. A fresh phone run
-  on the current contract `CA2VF2XA...` is still to be recorded:
+- Group test settle on the current contract `CA2VF2XA...`,
+  27 Dec 2026: passkey wallet `CDIB2F...PQQ2` 1 XLM + demo buyer
+  1 XLM, merchant got 2 XLM in one `settle` call, successful on
+  testnet: [aa9812cc...](https://stellar.expert/explorer/testnet/tx/aa9812ccaafab5fe3d9cfad47fd876c85cdefe5b3aad389c2156315ed40dfe76)
+- Earlier group test settle, passkey wallet 1 XLM + demo buyer
+  1 XLM, merchant got 2 XLM in one `settle` call on the previous
+  contract `CCABEA65...`, successful on testnet:
   [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe)
 
 The chain alone cannot show which device held the passkey; the

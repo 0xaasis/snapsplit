@@ -26,10 +26,11 @@ passkey-format key was made on a computer and signed in the same
 format a device passkey would. It was not a real phone or browser
 passkey, and this repo does not claim one from this tx. The real
 device flow is built on the live page and was run from a real
-phone on 27 Dec 2026: the passkey wallet `CDMVC4...77VY` paid
+phone on 27 Dec 2026: the passkey wallet `CDIB2F...PQQ2` paid
 1 XLM in the group test and the merchant got 2 XLM in one call
-on the previous contract `CCABEA65...` (fresh phone run on the
-current contract `CA2VF2XA...` still to be recorded),
+on the current contract `CA2VF2XA...`,
+[aa9812cc...](https://stellar.expert/explorer/testnet/tx/aa9812ccaafab5fe3d9cfad47fd876c85cdefe5b3aad389c2156315ed40dfe76). The earlier phone run used wallet
+`CDMVC4...77VY` on the previous contract `CCABEA65...`,
 [49e8c043...](https://stellar.expert/explorer/testnet/tx/49e8c043ea27424a02b2a5bd1f1cd39748db6ef1450e82960323b719183fbbfe).
 See `docs/passkey-wallet.md`.
 
