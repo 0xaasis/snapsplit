@@ -2091,15 +2091,75 @@ function pkFriendly(e) {
   }
   return msg;
 }
+// On-chain check result per wallet, from /api/passkey/check. The
+// explorer link and the group test button wait for it: a stored
+// passkey can exist while its deploy never landed, and the explorer
+// indexes a fresh contract a little after the chain has it, so an
+// instant link can read "contract not found" for a fine wallet.
+const pkChecked = {};
 function pkShow(contractId, status) {
   pkContractId = contractId || pkContractId;
   if ($('pkStatus') && status) $('pkStatus').textContent = status;
+  const check = pkContractId && pkChecked[pkContractId];
   if ($('pkAddr') && pkContractId) {
     $('pkAddr').innerHTML = 'Smart wallet: ' + esc(pkContractId) +
-      ' <a href="https://stellar.expert/explorer/testnet/contract/' +
-      esc(pkContractId) + '" target="_blank" rel="noreferrer">explorer</a>';
+      (check && check.exists && check.explorerUrl
+        ? ' <a href="' + esc(check.explorerUrl) +
+          '" target="_blank" rel="noreferrer">explorer</a>' +
+          ' (the explorer can take a minute to index a new wallet)'
+        : ' (not confirmed on chain yet, no explorer link until it is)');
   }
-  if ($('pkTest') && pkContractId) $('pkTest').hidden = false;
+  if ($('pkTest')) {
+    $('pkTest').hidden = !(check && check.exists && check.funded);
+  }
+}
+// Ask the server what the chain says, a few times, because deploy
+// and funding land seconds after the passkey prompt closes. Only a
+// confirmed, funded wallet earns the ready wording. Returns the
+// last check, or null when the check itself could not run.
+async function pkVerify(contractId, tries) {
+  let check = null;
+  for (let i = 0; i < (tries || 1); i++) {
+    try {
+      check = await api('/api/passkey/check', {
+        method: 'POST', body: JSON.stringify({ address: contractId }),
+      });
+    } catch { return null; }
+    pkChecked[contractId] = check;
+    if (check.exists && check.funded) break;
+    if (i + 1 < (tries || 1)) {
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+  return check;
+}
+function pkBalanceText(check) {
+  const stroops = BigInt((check && check.balanceStroops) || '0');
+  const whole = stroops / 10000000n;
+  return whole.toLocaleString('en-US') + ' testnet XLM on chain';
+}
+// Show a wallet only as far as the chain backs it. readyStatus is
+// used when the contract exists and holds funds; anything less
+// gets the honest version and no explorer link.
+async function pkShowChecked(contractId, readyStatus, tries) {
+  pkShow(contractId, 'Checking the wallet on chain...');
+  const check = await pkVerify(contractId, tries);
+  if (check && check.exists && check.funded) {
+    pkShow(contractId, readyStatus + ' Balance: ' +
+      pkBalanceText(check) + '.');
+  } else if (check && check.exists) {
+    pkShow(contractId, 'Wallet is on chain but its testnet funding ' +
+      'has not landed yet. Wait a few seconds, then tap connect.');
+  } else if (check) {
+    pkShow(contractId, 'Passkey found, but this wallet contract is ' +
+      'not on chain yet, so it is not ready and there is no ' +
+      'explorer page for it. Wait a minute and tap connect to ' +
+      'check again. Do not create another wallet for this passkey.');
+  } else {
+    pkShow(contractId, 'Could not check the wallet on chain just ' +
+      'now, so it is not shown as ready. Tap connect to retry.');
+  }
+  return check;
 }
 // Wallets this browser already knows about, oldest first. The list is
 // only a shortcut: tapping one still needs that passkey's approval.
@@ -2147,7 +2207,8 @@ async function pkConnectSpecific(btn, wallet) {
     });
     if (!connected) throw new Error('that wallet could not connect.');
     pkCreateArmed = false;
-    pkShow(connected.contractId, 'Passkey wallet connected.');
+    await pkShowChecked(connected.contractId,
+      'Passkey wallet connected.', 3);
     await pkRenderWalletList(kit);
   } catch (e) {
     if ($('pkStatus')) $('pkStatus').textContent = pkFriendly(e);
@@ -2188,16 +2249,21 @@ async function pkCreate(btn) {
           created.submitResult.error.message) || 'unknown error') +
         ' Tap connect to retry with the same passkey, do not create a second one.');
     }
-    const funded = created.fundResult && created.fundResult.success;
-    pkShow(created.contractId,
-      'Passkey wallet ready.' + (funded
-        ? ' Funded with testnet XLM.'
-        : ' Funding did not land yet, wait a few seconds before the group test.'));
+    // The kit saying success is not the proof. Ready wording, the
+    // explorer link and the group test all wait for the chain to
+    // confirm the contract and its funding.
+    const check = await pkShowChecked(created.contractId,
+      'Passkey wallet ready and funded with testnet XLM.', 8);
     if ($('pkResult')) {
-      $('pkResult').innerHTML = 'Deploy transaction: <a href="' +
-        'https://stellar.expert/explorer/testnet/tx/' +
-        esc(created.submitResult.hash) + '" target="_blank" rel="noreferrer">' +
-        esc(created.submitResult.hash.slice(0, 12)) + '...</a>';
+      $('pkResult').innerHTML = check && check.exists
+        ? 'Deploy transaction: <a href="' +
+          'https://stellar.expert/explorer/testnet/tx/' +
+          esc(created.submitResult.hash) + '" target="_blank" rel="noreferrer">' +
+          esc(created.submitResult.hash.slice(0, 12)) + '...</a>' +
+          ' The explorer can take a minute to index it.'
+        : 'Deploy transaction hash: ' +
+          esc(created.submitResult.hash.slice(0, 12)) +
+          '... (not confirmed on chain yet)';
     }
     await pkRenderWalletList(kit);
   } catch (e) {
@@ -2223,7 +2289,8 @@ async function pkConnect(btn) {
         'device yet. Tap create passkey wallet first.');
     }
     pkCreateArmed = false;
-    pkShow(connected.contractId, 'Passkey wallet connected.');
+    await pkShowChecked(connected.contractId,
+      'Passkey wallet connected.', 3);
     await pkRenderWalletList(kit);
     return connected.contractId;
   } catch (e) {
@@ -2235,19 +2302,33 @@ async function pkConnect(btn) {
 }
 async function pkEnsure() {
   const kit = await pkKit();
+  let contractId = null;
   if (kit.isConnected && kit.contractId) {
-    pkShow(kit.contractId);
-    return kit.contractId;
+    contractId = kit.contractId;
+  } else {
+    // Silent restore of the last chosen wallet for test/sign flows.
+    // Choosing a different one is the connect button's job above.
+    const restored = await kit.connectWallet();
+    if (restored) {
+      contractId = restored.contractId;
+      await pkRenderWalletList(kit);
+    }
   }
-  // Silent restore of the last chosen wallet for test/sign flows.
-  // Choosing a different one is the connect button's job above.
-  const restored = await kit.connectWallet();
-  if (restored) {
-    pkShow(restored.contractId, 'Passkey wallet connected.');
-    await pkRenderWalletList(kit);
-    return restored.contractId;
+  if (!contractId) return pkConnect(null);
+  // A restored passkey is not proof the wallet landed. If the chain
+  // says the contract is not there, stop here with the real reason
+  // instead of failing later inside a deal. A failed check (null)
+  // does not block: the settle simulation still guards the money.
+  const check = pkChecked[contractId] && pkChecked[contractId].exists
+    ? pkChecked[contractId]
+    : await pkShowChecked(contractId, 'Passkey wallet connected.', 3);
+  if (check && !check.exists) {
+    throw new Error('this passkey wallet contract is not on chain ' +
+      'yet, so it cannot pay. Wait a minute, tap connect existing ' +
+      'passkey to check again, and do not create another wallet.');
   }
-  return pkConnect(null);
+  pkShow(contractId);
+  return contractId;
 }
 async function pkTestRun(btn) {
   const old = btn.textContent;
@@ -2324,7 +2405,10 @@ async function pkClaimSpot(btn) {
   try {
     let buyer;
     try { buyer = await pkEnsure(); }
-    catch {
+    catch (e) {
+      // A wallet whose deploy has not landed is not a reason to
+      // create a second one. Only a device with no wallet creates.
+      if (/not on chain/.test(e.message || '')) throw e;
       // No wallet on this device yet: create one, then claim with it.
       const kit = await pkKit();
       const created = await kit.createWallet('SnapSplit', 'SnapSplit buyer', {
@@ -2336,7 +2420,13 @@ async function pkClaimSpot(btn) {
         throw new Error('wallet deploy did not land, tap claim again to retry with the same passkey.');
       }
       buyer = created.contractId;
-      pkShow(buyer, 'Passkey wallet ready and funded with testnet XLM.');
+      const check = await pkShowChecked(buyer,
+        'Passkey wallet ready and funded with testnet XLM.', 8);
+      if (!check || !check.exists || !check.funded) {
+        throw new Error('wallet created but not confirmed funded on ' +
+          'chain yet. Wait a minute and tap claim again with the ' +
+          'same passkey, do not create another wallet.');
+      }
     }
     btn.disabled = false;
     btn.textContent = old;

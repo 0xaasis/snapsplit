@@ -45,6 +45,15 @@ whole call settles.
   key. It only submits a smart account deploy for the pinned WASM,
   signed by the shared deployer, and refuses everything else before
   a fee is spent. A throwaway friendbot coordinator pays the fee.
+- "Ready" waits for the chain, not the kit. After create or
+  connect the page asks `POST /api/passkey/check`, which reads the
+  contract instance ledger entry (pinned WASM) and the native
+  token balance over Soroban RPC. The ready wording, the explorer
+  link and the group test button only appear once the contract
+  exists and holds funds. A stored passkey whose deploy never
+  landed gets no link and no ready claim, and the explorer itself
+  can take a minute to index a fresh contract, which the page
+  says next to the link.
 - Signing a deal entry passes `contextRuleIds: [0, 0]`: one default
   rule id per auth context, the settle call and the token transfer
   under it. `[0]` alone fails on chain with contract error 3014.

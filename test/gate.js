@@ -970,11 +970,32 @@ async function main() {
     ticket: pkTest.data.ticket, signedEntries: [pkTest.data.demoSignedEntry] });
   const pkBadBuyer = await api('/api/passkey/test-deal',
     { buyer: buyers[0].publicKey() });
+  // Ready wording and the explorer link wait for the chain: a real
+  // wallet checks out exists/funded with a link, an address with no
+  // contract behind it gets exists:false and no link, a G address
+  // is refused. (27 Dec: fresh wallet read "contract not found" on
+  // the explorer while it was already funded on chain.)
+  const pkCheckReal = await api('/api/passkey/check',
+    { address: smartWallet });
+  const pkCheckGhost = await api('/api/passkey/check',
+    { address: 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM' });
+  const pkCheckG = await api('/api/passkey/check',
+    { address: buyers[0].publicKey() });
   record('P1', 'passkey: relay refuses non-deploy payloads, test deal prepares for a C buyer and refuses without its signature, page wiring pinned',
     pkRelayXdr.status === 400 && pkRelayJunk.status === 400 &&
       pkTest.status === 200 && Boolean(pkTest.data.entries[smartWallet]) &&
       Boolean(pkTest.data.demoSignedEntry) && pkMissing.status === 409 &&
       pkBadBuyer.status === 400 &&
+      pkCheckReal.status === 200 && pkCheckReal.data.exists === true &&
+      pkCheckReal.data.smartAccount === true &&
+      pkCheckReal.data.funded === true &&
+      Boolean(pkCheckReal.data.explorerUrl) &&
+      pkCheckGhost.status === 200 && pkCheckGhost.data.exists === false &&
+      pkCheckGhost.data.explorerUrl === null &&
+      pkCheckG.status === 400 &&
+      pageHtml.includes('/api/passkey/check') &&
+      pageHtml.includes('pkShowChecked') &&
+      pageHtml.includes('not confirmed on chain yet') &&
       pageHtml.includes("import('/passkey-kit.js')") &&
       !pageHtml.includes('esm.sh/smart-account-kit') &&
       fs.existsSync(path.join(__dirname, '..', 'public', 'passkey-kit.js')) &&
@@ -990,7 +1011,10 @@ async function main() {
       pageHtml.includes('id="pkWallets"'),
     `relay xdr ${pkRelayXdr.status}, junk ${pkRelayJunk.status}, ` +
     `test deal ${pkTest.status}, missing passkey ${pkMissing.status}, ` +
-    `G buyer refused ${pkBadBuyer.status}`);
+    `G buyer refused ${pkBadBuyer.status}, ` +
+    `check real ${pkCheckReal.data.exists}/${pkCheckReal.data.funded} ` +
+    `${pkCheckReal.data.balanceStroops} stroops, ` +
+    `ghost ${pkCheckGhost.data.exists}, G check ${pkCheckG.status}`);
 
   // X1/X2: x402-style agent deal. Create answers 402 with a
   // PAYMENT-REQUIRED header naming every buyer and exact share, a

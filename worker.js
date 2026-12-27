@@ -22,7 +22,7 @@ import { DealStore, DealError, TERMINAL } from './lib/deals.js';
 import { Keypair, Asset, TransactionBuilder, PASSPHRASE, server as horizon } from './lib/stellar.js';
 import indexHtml from './public/index.html';
 import { prepareSorobanDeal, submitSorobanDeal, SorobanModeError } from './lib/sorobanMode.js';
-import { relayPasskeyDeploy, preparePasskeyTestDeal, PasskeyRelayError } from './lib/passkeyRelay.js';
+import { relayPasskeyDeploy, checkPasskeyWallet, preparePasskeyTestDeal, PasskeyRelayError } from './lib/passkeyRelay.js';
 import x402 from './lib/x402.js';
 
 const MAX_TOKEN_CHARS = 20000;
@@ -439,8 +439,12 @@ function send(status, body, type = 'application/json', extraHeaders = {}) {
 }
 
 async function readBody(request) {
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > 16384) throw new DealError(413, 'request too large');
   const text = await request.text();
-  if (text.length > 16384) throw new DealError(413, 'request too large');
+  if (new TextEncoder().encode(text).length > 16384) {
+    throw new DealError(413, 'request too large');
+  }
   if (!text) return {};
   // SEP-7 wallets POST the signed XDR back as a form field.
   if ((request.headers.get('content-type') || '')
@@ -516,6 +520,13 @@ export default {
         const body = bodyObject(await readBody(request));
         return send(200, await relayPasskeyDeploy(body));
       }
+      if (request.method === 'POST' && url.pathname === '/api/passkey/check') {
+        if (rateLimited(`soroban:${ip}`, LIMITS.submitPerMinute, 60000)) {
+          return send(429, { error: 'too many checks, slow down' });
+        }
+        const body = bodyObject(await readBody(request));
+        return send(200, await checkPasskeyWallet(body));
+      }
       if (request.method === 'POST' && url.pathname === '/api/passkey/test-deal') {
         if (rateLimited(`soroban:${ip}`, LIMITS.submitPerMinute, 60000)) {
           return send(429, { error: 'too many soroban attempts, slow down' });
@@ -582,6 +593,7 @@ export default {
         store.deals.set(deal.id, deal);
         mergeState(deal, await readState(url.origin, deal.id, secret));
         store.refreshExpiry(deal, false);
+        x402.checkAgentDeal(deal);
         const action = agentMatch[3];
         let extra = {};
         if (request.method === 'GET' && !action) {

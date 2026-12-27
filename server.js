@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { DealStore, DealError, TERMINAL } = require('./lib/deals');
 const { prepareSorobanDeal, submitSorobanDeal, SorobanModeError } = require('./lib/sorobanMode');
-const { relayPasskeyDeploy, preparePasskeyTestDeal, PasskeyRelayError } = require('./lib/passkeyRelay');
+const { relayPasskeyDeploy, checkPasskeyWallet, preparePasskeyTestDeal, PasskeyRelayError } = require('./lib/passkeyRelay');
 const x402 = require('./lib/x402');
 const crypto = require('crypto');
 
@@ -171,6 +171,13 @@ function createServer(options = {}) {
         const body = bodyObject(await readBody(req));
         return send(res, 200, await relayPasskeyDeploy(body));
       }
+      if (req.method === 'POST' && url.pathname === '/api/passkey/check') {
+        if (rateLimited(`soroban:${ip}`, limits.submitPerMinute, 60000)) {
+          return send(res, 429, { error: 'too many checks, slow down' });
+        }
+        const body = bodyObject(await readBody(req));
+        return send(res, 200, await checkPasskeyWallet(body));
+      }
       if (req.method === 'POST' && url.pathname === '/api/passkey/test-deal') {
         if (rateLimited(`soroban:${ip}`, limits.submitPerMinute, 60000)) {
           return send(res, 429, { error: 'too many soroban attempts, slow down' });
@@ -235,6 +242,7 @@ function createServer(options = {}) {
           }
           return send(res, 404, { error: 'deal not found' });
         }
+        x402.checkAgentDeal(deal);
         const action = agentMatch[3];
         if (req.method === 'GET' && !action) return agentReply(deal, tokenText);
         if (req.method === 'POST' && action === 'approve') {
