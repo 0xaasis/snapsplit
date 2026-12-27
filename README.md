@@ -1,5 +1,7 @@
 # SnapSplit
 
+[![ci](https://github.com/0xaasis/snapsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/0xaasis/snapsplit/actions/workflows/ci.yml)
+
 Group checkout where nobody pays unless everybody pays.
 
 A merchant makes a deal, say 30 USDC from 3 buyers. The merchant can
