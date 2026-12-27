@@ -26,7 +26,8 @@ kind of deal, using a Soroban contract.
    share moves. The coordinator still pays the network fee for a
    submitted failed call.
 
-The contract rejects: mismatched list lengths, fewer than 2 or more than 19 buyers,
+In plain words: signatures made for the full group cannot be
+reused to settle only part of it. The contract rejects: mismatched list lengths, fewer than 2 or more than 19 buyers,
 zero or negative amounts, duplicate buyers, expired deals, and replayed
 `deal_id`s. A settled `deal_id` is stored for about 30 days, far longer
 than any deal's expiry window.
